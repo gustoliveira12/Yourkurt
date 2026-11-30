@@ -9,21 +9,22 @@ import { ProfileLink } from "@/components/ProfileLink";
 import { Avatar } from "@/components/Avatar";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import PostActions from "@/components/PostActions";
-import { useComments, type CommentItem } from "@/lib/hooks/useComments";
+import CommentComposer from "@/components/comments/CommentComposer";
+import CommentSortSelect from "@/components/comments/CommentSortSelect";
+import CommentThread, {
+  CommentsContext,
+  type CommentsContextValue,
+} from "@/components/comments/CommentThread";
+import { pathToComment, type CommentNode, type CommentRow } from "@/lib/comments";
+import { usePostComments } from "@/lib/hooks/usePostComments";
 import GifMedia from "@/components/GifMedia";
 import { type Post, type PostMedia } from "@/lib/hooks/usePosts";
 import { createClient } from "@/lib/supabase/client";
-import { MAX_CONTENT_LENGTH } from "@/lib/constants";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { DevBadge } from "@/components/DevBadge";
 import { communityHref, fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
 import { profileHref } from "@/lib/profile";
-import {
-  ArrowLeftIcon,
-  CalendarDotsIcon,
-  ChatCircleIcon,
-  PaperPlaneRightIcon,
-} from "@phosphor-icons/react";
+import { ArrowLeftIcon, CalendarDotsIcon, ChatCircleIcon } from "@phosphor-icons/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -81,23 +82,36 @@ type RawPostDetail = {
     | null;
 };
 
-function mapCommentToItem(comment: CommentItem): CommentItem {
-  return comment;
+function collectUserIds(nodes: CommentNode[], into: Set<string>) {
+  for (const node of nodes) {
+    if (node.user_id) into.add(node.user_id);
+    collectUserIds(node.children, into);
+  }
+  return into;
 }
+
+const NO_FORCED: ReadonlySet<string> = new Set();
 
 export default function PostDetailPage() {
   const params = useParams<{ id: string }>();
   const postId = Array.isArray(params.id) ? params.id[0] : params.id;
   const { profile } = useCurrentProfile();
   const replyRef = useRef<HTMLTextAreaElement>(null);
-  const { comments, loading: commentsLoading, error: commentsError, addComment } =
-    useComments(postId);
+  const {
+    tree,
+    count: commentsCount,
+    loading: commentsLoading,
+    error: commentsError,
+    hasRows: hasComments,
+    sort,
+    setSort,
+    addComment,
+    removeComment,
+    toggleLike,
+  } = usePostComments(postId);
   const [post, setPost] = useState<Post | null>(null);
   const [loadingPost, setLoadingPost] = useState(true);
   const [postError, setPostError] = useState<string | null>(null);
-  const [commentContent, setCommentContent] = useState("");
-  const [submittingComment, setSubmittingComment] = useState(false);
-  const [commentSubmitError, setCommentSubmitError] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerZoomed, setViewerZoomed] = useState(false);
 
@@ -106,7 +120,7 @@ export default function PostDetailPage() {
   const badgeCommunityId = post?.community_id ?? null;
   const badgeUserKey = [
     post?.user_id ?? "",
-    ...Array.from(new Set(comments.map((comment) => comment.user_id))),
+    ...Array.from(collectUserIds(tree, new Set<string>())),
   ].join(",");
   useEffect(() => {
     if (!badgeCommunityId) {
@@ -135,11 +149,28 @@ export default function PostDetailPage() {
     (item) => item.media_type === "gif" && item.external_id && item.width && item.height,
   );
 
-  // Âncoras vindas da busca: #comentario-<id> rola até o comentário e o destaca por
-  // uns 2 s; #responder leva o foco à caixa de resposta. Roda quando a publicação e
-  // os comentários terminam de carregar e de novo se só o hash mudar.
+  // Âncoras vindas da busca: #comentario-<id> abre o caminho até o comentário (ramos
+  // recolhidos e "Ver mais"), rola até ele e o destaca por uns 2 s; #responder leva
+  // o foco à caixa de resposta principal. Roda quando a publicação e os comentários
+  // terminam de carregar e de novo se só o hash mudar.
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [forced, setForced] = useState<ReadonlySet<string>>(NO_FORCED);
+  const [scrollTarget, setScrollTarget] = useState<{ id: string } | null>(null);
+  // Navegar para outro post sem remontar a tela não herda o caminho aberto do anterior.
+  const [forcedPostId, setForcedPostId] = useState(postId);
+  if (forcedPostId !== postId) {
+    setForcedPostId(postId);
+    setForced(NO_FORCED);
+    setHighlightedId(null);
+    setScrollTarget(null);
+  }
+  const treeRef = useRef(tree);
+  useEffect(() => {
+    treeRef.current = tree;
+  }, [tree]);
   const ready = !loadingPost && !commentsLoading;
+  // O hash vale na primeira vez que a tela fica pronta e a cada hashchange, não em recargas.
+  const initialHashDone = useRef<string | null>(null);
   useEffect(() => {
     if (!ready) return;
     function applyHash() {
@@ -150,16 +181,30 @@ export default function PostDetailPage() {
       }
       if (!hash.startsWith("#comentario-")) return;
       const id = hash.slice("#comentario-".length);
-      const element = document.getElementById(`comentario-${id}`);
+      const path = pathToComment(treeRef.current, id);
+      if (path.length === 0) return;
+      setForced(new Set(path));
+      setScrollTarget({ id });
+    }
+    if (initialHashDone.current !== postId) {
+      initialHashDone.current = postId;
+      applyHash();
+    }
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, [ready, postId]);
+  // Depois que os ramos abriram, o elemento existe: rola e destaca.
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const frame = window.requestAnimationFrame(() => {
+      const element = document.getElementById(`comentario-${scrollTarget.id}`);
       if (!element) return;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       element.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-      setHighlightedId(id);
-    }
-    applyHash();
-    window.addEventListener("hashchange", applyHash);
-    return () => window.removeEventListener("hashchange", applyHash);
-  }, [ready]);
+      setHighlightedId(scrollTarget.id);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [scrollTarget]);
   useEffect(() => {
     if (!highlightedId) return;
     const timer = window.setTimeout(() => setHighlightedId(null), 2000);
@@ -248,44 +293,24 @@ community_id: rawPost.community_id ?? null,
     void loadPost();
   }, [postId]);
 
-  async function handleSubmitComment() {
-    const trimmed = commentContent.trim();
-    if (!trimmed || !post || !profile || submittingComment) return;
-
-    setSubmittingComment(true);
-    setCommentSubmitError(null);
-    const supabase = createClient();
-
-    const { data, error } = await supabase
-      .from("comments")
-      .insert({
-        post_id: post.id,
-        user_id: profile.id,
-        content: trimmed,
-      })
-      .select("id, post_id, user_id, content, created_at, profiles(name, username, avatar_url, is_test_account)")
-      .single();
-
-    if (error) {
-      setCommentSubmitError(error.message || "Erro ao publicar comentário.");
-      setSubmittingComment(false);
-      return;
-    }
-
-    const mappedComment = {
-      id: data.id,
-      post_id: data.post_id,
-      user_id: data.user_id,
-      content: data.content,
-      created_at: data.created_at,
-      profiles:
-        data.profiles && Array.isArray(data.profiles) ? data.profiles[0] : data.profiles,
-    } satisfies CommentItem;
-
-    addComment(mapCommentToItem(mappedComment));
-    setCommentContent("");
-    setSubmittingComment(false);
+  // Comentário novo entra na árvore sem recarregar; o ramo dele abre para ele aparecer.
+  function handleCommentCreated(row: CommentRow) {
+    const parentPath = row.parent_id ? pathToComment(tree, row.parent_id) : [];
+    setForced(new Set([...parentPath, row.id]));
+    addComment(row);
   }
+
+  const commentsContext: CommentsContextValue = {
+    postId,
+    viewerId: profile?.id ?? null,
+    highlightedId,
+    forced,
+    badgeFor,
+    timeAgo,
+    onCreated: handleCommentCreated,
+    toggleLike,
+    removeComment,
+  };
 
   const currentImage = viewerIndex !== null ? postImages[viewerIndex] : null;
 
@@ -416,7 +441,7 @@ community_id: rawPost.community_id ?? null,
                   key={post.id}
                   postId={post.id}
                   initialLikes={post.likes_count}
-                  commentsCount={commentsLoading || commentsError ? undefined : comments.length}
+                  commentsCount={commentsLoading || (commentsError && !hasComments) ? undefined : commentsCount}
                   onComment={() => replyRef.current?.focus()}
                   className="mt-5 border-t border-border-base pt-4"
                 />
@@ -424,90 +449,43 @@ community_id: rawPost.community_id ?? null,
             ) : null}
 
             <section className="border-b border-border-base p-4 md:p-6">
-              <div className="flex items-start gap-3">
-                <Avatar src={profile?.avatarUrl} name={profile?.name ?? "Seu perfil"} sizes="sm" />
-                <div className="flex-1">
-                  <textarea
-                    ref={replyRef}
-                    value={commentContent}
-                    onChange={(e) => setCommentContent(e.target.value)}
-                    placeholder="Publicar sua resposta"
-                    aria-label="Sua resposta"
-                    maxLength={MAX_CONTENT_LENGTH}
-                    className="min-h-24 w-full resize-none rounded-2xl border border-border-base bg-background px-4 py-3 text-foreground placeholder:text-subtitle outline-none focus-visible:border-orange-400 focus-visible:ring-2 focus-visible:ring-orange-400/30"
-                  />
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-xs text-subtitle">
-                      {postImages.length > 0 ? "Dê duplo clique na imagem para ampliar." : ""}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => void handleSubmitComment()}
-                      disabled={!commentContent.trim() || submittingComment || !profile}
-                      className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold btn-gradient disabled:opacity-60"
-                    >
-                      <PaperPlaneRightIcon size={16} weight="fill" />
-                      Responder
-                    </button>
-                  </div>
-                  {commentSubmitError && (
-                    <p className="mt-2 text-sm text-red-600">{commentSubmitError}</p>
-                  )}
-                </div>
-              </div>
+              <CommentComposer postId={postId} textareaRef={replyRef} onCreated={handleCommentCreated} />
+              {postImages.length > 0 && (
+                <p className="mt-2 text-xs text-subtitle">Dê duplo clique na imagem para ampliar.</p>
+              )}
             </section>
 
             <section className="p-4 md:p-6">
-              <div className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-subtitle">
-                <ChatCircleIcon size={16} weight="fill" />
-                Comentários
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-subtitle">
+                  <ChatCircleIcon size={16} weight="fill" aria-hidden="true" />
+                  Comentários
+                </h2>
+                {tree.length > 0 && <CommentSortSelect value={sort} onChange={setSort} />}
               </div>
 
               {commentsLoading ? (
                 <div className="text-sm text-subtitle">Carregando comentários...</div>
-              ) : commentsError ? (
+              ) : commentsError && !hasComments ? (
                 <div className="text-sm text-red-600">{commentsError}</div>
-              ) : comments.length === 0 ? (
+              ) : tree.length === 0 ? (
                 <div className="text-sm text-subtitle">Ainda não há comentários.</div>
               ) : (
-                <div className="flex flex-col gap-4">
-                  {comments.map((comment) => (
-                    <div
-                      key={comment.id}
-                      id={`comentario-${comment.id}`}
-                      className={`flex scroll-mt-24 gap-3 rounded-2xl border border-border-base p-4 transition-colors motion-reduce:transition-none ${
-                        highlightedId === comment.id ? "bg-background-raised" : "bg-background"
-                      }`}
-                    >
-                      <ProfileLink
-                        href={profileHref(comment.profiles?.username)}
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        className="shrink-0 rounded-full"
-                      >
-                        <Avatar src={comment.profiles?.avatar_url} name={comment.profiles?.name ?? "Usuário"} sizes="sm" />
-                      </ProfileLink>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <ProfileLink
-                            href={profileHref(comment.profiles?.username)}
-                            className="font-bold text-foreground hover:underline"
-                          >
-                            {comment.profiles?.name ?? "Usuário"}
-                          </ProfileLink>
-                          {badgeFor(comment.user_id) && <CommunityBadge kind={badgeFor(comment.user_id)!} />}
-                          {comment.profiles?.is_test_account && <DevBadge />}
-                          <span className="text-subtitle">u/{comment.profiles?.username ?? "usuario"}</span>
-                          <span className="text-subtitle">·</span>
-                          <span className="text-subtitle">{timeAgo(comment.created_at)}</span>
-                        </div>
-                        <p className="mt-2 text-sm leading-relaxed text-foreground">
-                          <RichText text={comment.content} />
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <>
+                  {/* Falha ao atualizar com a árvore já na tela: mantém os comentários. */}
+                  {commentsError && (
+                    <p role="alert" className="mb-3 text-sm text-red-600">
+                      Não foi possível atualizar os comentários.
+                    </p>
+                  )}
+                  <CommentsContext.Provider value={commentsContext}>
+                    <CommentThread
+                      entries={tree.map((node) => ({ node, withChildren: true }))}
+                      level={1}
+                      limited={false}
+                    />
+                  </CommentsContext.Provider>
+                </>
               )}
             </section>
           </div>
