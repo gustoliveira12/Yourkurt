@@ -2,7 +2,7 @@
 -- Rodar: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 -- Entra como um usuário, como o PostgREST faz com o JWT.
 create function pg_temp.login(p_id uuid) returns void language sql as $$
@@ -175,6 +175,24 @@ select is(
 );
 select ok(not exists (select 1 from public.get_trending_hashtags(50) where tag = 'semipublico'),
   'assuntos: post com is_public = false de perfil público não aparece');
+reset role;
+
+-- Página de equipe: post público da equipe aparece para todos (RLS), mesmo
+-- quando o membro que publicou (Bia) tem perfil privado.
+insert into public.team_pages (id, name, slug, created_by)
+values ('abababab-0000-0000-0000-0000000000aa', 'Equipe H', 'equipe-h', 'eeeeeeee-0000-0000-0000-000000000001');
+insert into public.team_memberships (team_page_id, user_id, role, can_post)
+values ('abababab-0000-0000-0000-0000000000aa', 'eeeeeeee-0000-0000-0000-000000000002', 'member', true);
+insert into public.posts (user_id, author_team_page_id, content, is_public)
+values
+  ('eeeeeeee-0000-0000-0000-000000000002', 'abababab-0000-0000-0000-0000000000aa', 'Aviso da equipe #equipepublica', true),
+  ('eeeeeeee-0000-0000-0000-000000000002', 'abababab-0000-0000-0000-0000000000aa', 'Rascunho da equipe #equipeprivada', false);
+select pg_temp.login('eeeeeeee-0000-0000-0000-000000000003');
+set local role authenticated;
+select ok(exists (select 1 from public.get_trending_hashtags(50) where tag = 'equipepublica'),
+  'assuntos: post público de página de equipe conta, mesmo com o membro de perfil privado');
+select ok(not exists (select 1 from public.get_trending_hashtags(50) where tag = 'equipeprivada'),
+  'assuntos: post de equipe com is_public = false não aparece');
 reset role;
 
 -- 23 a 28: privilégios (adendo).
