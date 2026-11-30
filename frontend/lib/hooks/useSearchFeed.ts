@@ -26,6 +26,8 @@ export type CommentHit = {
     avatar_url: string | null;
     is_test_account: boolean;
   };
+  // Quando é resposta: autor do comentário-pai, ou null se o pai foi apagado.
+  reply_to: { username: string | null } | null;
   post_author_username: string | null;
   // Nome da equipe quando o post foi publicado por uma página de equipe.
   post_author_team_name: string | null;
@@ -45,6 +47,7 @@ type RawComment = {
   id: string;
   post_id: string;
   user_id: string;
+  parent_id: string | null;
   content: string;
   created_at: string;
   profiles: One<RawAuthor>;
@@ -82,9 +85,11 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
       ? supabase
           .from("comments")
           .select<string, RawComment>(
-            "id, post_id, user_id, content, created_at, profiles(name, username, avatar_url, is_test_account), post:posts(id, community_id, author_team_page_id, team_page:team_pages(name), profiles(username), community:communities(name, slug))",
+            "id, post_id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, username, avatar_url, is_test_account), post:posts!comments_post_id_fkey(id, community_id, author_team_page_id, team_page:team_pages(name), profiles(username), community:communities(name, slug))",
           )
           .in("id", commentIds)
+          // Marcador de comentário apagado não é resultado.
+          .is("deleted_at", null)
       : Promise.resolve({ data: [] as RawComment[], error: null }),
   ]);
   if (postsRes.error) throw postsRes.error;
@@ -94,6 +99,23 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
   const postsById = new Map(posts.map((p) => [p.id, p]));
 
   const rawComments = (commentsRes.data as RawComment[] | null) ?? [];
+
+  // Autores dos comentários-pai numa só consulta (sem N+1). Pai apagado vem com
+  // user_id nulo e vira "um comentário apagado" na tela.
+  const parentIds = Array.from(new Set(rawComments.flatMap((c) => (c.parent_id ? [c.parent_id] : []))));
+  const parentAuthors = new Map<string, string | null>();
+  if (parentIds.length > 0) {
+    const { data: parents, error: parentsError } = await supabase
+      .from("comments")
+      .select<string, { id: string; deleted_at: string | null; profiles: One<{ username: string }> }>(
+        "id, deleted_at, profiles!comments_user_id_fkey(username)",
+      )
+      .in("id", parentIds);
+    if (parentsError) throw parentsError;
+    for (const parent of parents ?? []) {
+      parentAuthors.set(parent.id, parent.deleted_at ? null : (first(parent.profiles)?.username ?? null));
+    }
+  }
   // Etiquetas só para comentários em comunidade; se a RPC falhar, segue sem elas.
   let badges = new Map<string, CommunityBadgeKind>();
   const inCommunity = rawComments.filter((c) => first(c.post)?.community_id);
@@ -125,6 +147,7 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
         avatar_url: author.avatar_url,
         is_test_account: Boolean(author.is_test_account),
       },
+      reply_to: c.parent_id ? { username: parentAuthors.get(c.parent_id) ?? null } : null,
       // Em post de equipe o autor é a equipe: o membro que escreveu não aparece.
       post_author_username: post.author_team_page_id ? null : (first(post.profiles)?.username ?? null),
       post_author_team_name: post.author_team_page_id ? (first(post.team_page)?.name ?? "uma equipe") : null,

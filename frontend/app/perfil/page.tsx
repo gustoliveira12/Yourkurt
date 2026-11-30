@@ -8,6 +8,7 @@ import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import RightRail from "@/components/rightrail/RightRail";
 import PostCard from "@/components/UserPost";
 import { RichText } from "@/components/RichText";
+import GifMedia from "@/components/GifMedia";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { type PostMedia, usePosts } from "@/lib/hooks/usePosts";
 import { useUserReplies } from "@/lib/hooks/useUserReplies";
@@ -678,6 +679,12 @@ export default function ProfilePage() {
                     ) : (
                       replies.map((reply) => {
                         const replyImages = getReplyPostImages(reply.posts?.media);
+                        const commentImages = reply.media.flatMap((item) =>
+                          item.media_type === "image" && item.storage_path
+                            ? [supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl]
+                            : [],
+                        );
+                        const commentGif = reply.media.find((item) => item.media_type === "gif");
 
                         return (
                           <article
@@ -763,10 +770,39 @@ export default function ProfilePage() {
                               <p className="text-xs font-bold uppercase tracking-wider text-subtitle">
                                 Seu comentário
                               </p>
-                              <RichText
-                                text={reply.content}
-                                className="mt-2 block text-sm leading-relaxed text-foreground"
-                              />
+                              {!isMediaPlaceholder(reply.content) && (
+                                <RichText
+                                  text={reply.content}
+                                  className="mt-2 block text-sm leading-relaxed text-foreground"
+                                />
+                              )}
+                              {commentGif && commentGif.external_id && commentGif.width && commentGif.height && (
+                                <div className="mt-3">
+                                  <GifMedia
+                                    id={commentGif.external_id}
+                                    width={commentGif.width}
+                                    height={commentGif.height}
+                                  />
+                                </div>
+                              )}
+                              {commentImages.length > 0 && (
+                                <div className="mt-3 grid grid-cols-2 gap-2">
+                                  {commentImages.map((imageUrl, index) => (
+                                    <div
+                                      key={`${reply.id}-comment-image-${index}`}
+                                      className="relative h-32 overflow-hidden rounded-lg"
+                                    >
+                                      <Image
+                                        src={imageUrl}
+                                        alt={`Foto ${index + 1} do seu comentário`}
+                                        fill
+                                        sizes="240px"
+                                        className="object-cover"
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </article>
                         );

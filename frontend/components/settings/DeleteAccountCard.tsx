@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { getAuthErrorMessage } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
-import { PROFILE_IMAGE_BUCKETS, removeUserFiles } from "@/lib/storage";
+import { PROFILE_IMAGE_BUCKETS, removeUserFiles, removeUserFolder } from "@/lib/storage";
 
 function normalizeHandle(value: string) {
   return value.trim().replace(/^(u\/|@)/i, "");
@@ -37,35 +37,8 @@ function getDeleteErrorMessage(rawMessage: string) {
 type SupabaseClient = ReturnType<typeof createClient>;
 
 // O banco não consegue apagar arquivos do Storage, então removemos as imagens
-// do usuário (posts, avatar e capa) antes de apagar a conta.
-async function removePostImages(supabase: SupabaseClient, userId: string) {
-  const pageSize = 100;
-  for (;;) {
-    const { data, error } = await supabase
-      .from("post_media")
-      .select("storage_path, posts!inner(user_id)")
-      .eq("posts.user_id", userId)
-      .like("storage_path", `${userId}/%`)
-      .limit(pageSize);
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) return;
-
-    // O filtro "like" já exclui os GIFs (storage_path nulo); o flatMap só ajusta o tipo.
-    const paths = data.flatMap((item) => (item.storage_path ? [item.storage_path] : []));
-    const { error: removeError } = await supabase.storage
-      .from("post-images")
-      .remove(paths);
-    if (removeError) throw new Error(removeError.message);
-
-    const { error: deleteError } = await supabase
-      .from("post_media")
-      .delete()
-      .in("storage_path", paths);
-    if (deleteError) throw new Error(deleteError.message);
-    if (data.length < pageSize) return;
-  }
-}
-
+// do usuário antes de apagar a conta: toda a pasta dele em post-images (posts e
+// comentários, em qualquer subpasta), o avatar e a capa.
 // O banco apaga os pedidos de comunidade pendentes ou recusados junto com a
 // conta, mas não os arquivos deles no Storage. Uma falha aqui só deixa arquivos
 // soltos, então não impede a exclusão.
@@ -137,7 +110,7 @@ export default function DeleteAccountCard({ username }: { username: string }) {
         return;
       }
 
-      await removePostImages(supabase, user.id);
+      await removeUserFolder(supabase, "post-images", user.id);
       await removePendingCommunityImages(supabase, user.id);
       for (const bucket of PROFILE_IMAGE_BUCKETS) {
         await removeUserFiles(supabase, bucket, user.id);

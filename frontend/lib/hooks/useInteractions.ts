@@ -31,7 +31,9 @@ export function useInteractions(postId: string) {
       const { count: commentsCount, error: commentsError } = await supabase
         .from("comments")
         .select("id", { count: "exact", head: true })
-        .eq("post_id", postId);
+        .eq("post_id", postId)
+        // Marcadores de comentário apagado não contam.
+        .is("deleted_at", null);
 
       // Count reposts (reactions with type='repost')
       const { count: repostsCount, error: repostsError } = await supabase
