@@ -5,7 +5,10 @@ import { Avatar } from "./Avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import GifMedia from "@/components/GifMedia";
 import PostActions from "@/components/PostActions";
+import { RichText } from "@/components/RichText";
+import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { DevBadge } from "@/components/DevBadge";
 import { communityHref } from "@/lib/communities";
@@ -41,16 +44,19 @@ export default function PostCard({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const author = post.profiles;
+  const hasText = !isMediaPlaceholder(post.content);
   const authorName = author?.name ?? "Usuário";
   // Posts de equipe não têm link: ainda não existe tela de equipe.
   const authorHref = post.author_team_page_id ? null : profileHref(author?.username);
-  const postImages = post.media
-    .filter((item) => item.media_type === "image")
-    .map(
-      (item) =>
-        item.public_url ??
-        supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl,
-    );
+  const postImages = post.media.flatMap((item) => {
+    if (item.media_type !== "image") return [];
+    if (item.public_url) return [item.public_url];
+    if (!item.storage_path) return [];
+    return [supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl];
+  });
+  const postGif = post.media.find(
+    (item) => item.media_type === "gif" && item.external_id && item.width && item.height,
+  );
 
   const handleDelete = async () => {
     if (!canDelete || !onDelete || deleting) return;
@@ -68,7 +74,7 @@ export default function PostCard({
   };
 
   return (
-    <div className="flex flex-col md:py-4 md:w-full md:rounded-card md:bg-surface md:shadow-card gap-2 w-dvw">
+    <div className="flex flex-col md:py-4 md:w-full md:rounded-card md:bg-surface md:shadow-card gap-2 w-full min-w-0">
       <div className="flex flex-col gap-4 px-3">
         <div className="flex justify-between items-center">
           <div className="flex gap-4 min-w-0 flex-1">
@@ -128,7 +134,7 @@ export default function PostCard({
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
               disabled={deleting}
-              className="p-2 rounded-sm hover:bg-background transition-all duration-100 ease-out text-foreground cursor-pointer disabled:opacity-60"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-sm hover:bg-background transition-all duration-100 ease-out text-foreground cursor-pointer disabled:opacity-60"
             >
               {deleting ? <Loader2 className="animate-spin" /> : <Ellipsis />}
             </button>
@@ -149,17 +155,27 @@ export default function PostCard({
           </div>
           )}
         </div>
-        {detailHref ? (
-          <Link href={detailHref} className="block">
-            <span className="font-medium whitespace-pre-wrap break-words hover:underline">
-              {post.content}
-            </span>
-          </Link>
-        ) : (
-          <div>
-            <span className="font-medium whitespace-pre-wrap break-words">{post.content}</span>
-          </div>
-        )}
+        {hasText &&
+          (detailHref ? (
+            // Link "esticado": cobre o texto todo e fica por baixo; só as hashtags
+            // recebem o clique, para não haver <a> dentro de <a>.
+            <div className="group relative">
+              <Link
+                href={detailHref}
+                aria-label="Ver post"
+                className="absolute inset-0"
+              />
+              <RichText
+                text={post.content}
+                overLink
+                className="font-medium group-hover:underline"
+              />
+            </div>
+          ) : (
+            <div>
+              <RichText text={post.content} className="font-medium" />
+            </div>
+          ))}
       </div>
       {postImages.length === 1 && (
         detailHref ? (
@@ -185,6 +201,16 @@ export default function PostCard({
             />
           </div>
         )
+      )}
+      {postGif && postGif.external_id && postGif.width && postGif.height && (
+        <div className="px-3">
+          <GifMedia
+            id={postGif.external_id}
+            width={postGif.width}
+            height={postGif.height}
+            href={detailHref}
+          />
+        </div>
       )}
       {postImages.length > 1 && (
         <div className="grid grid-cols-2 gap-2 px-3">

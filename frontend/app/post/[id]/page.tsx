@@ -3,12 +3,14 @@
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
+import RightRail from "@/components/rightrail/RightRail";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { ProfileLink } from "@/components/ProfileLink";
 import { Avatar } from "@/components/Avatar";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import PostActions from "@/components/PostActions";
 import { useComments, type CommentItem } from "@/lib/hooks/useComments";
+import GifMedia from "@/components/GifMedia";
 import { type Post, type PostMedia } from "@/lib/hooks/usePosts";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_CONTENT_LENGTH } from "@/lib/constants";
@@ -26,6 +28,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { RichText } from "@/components/RichText";
+import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const supabase = createClient();
@@ -43,13 +47,12 @@ function timeAgo(dateStr: string): string {
 function normalizeImages(post: Post | null) {
   if (!post) return [] as string[];
 
-  return post.media
-    .filter((item) => item.media_type === "image")
-    .map(
-      (item) =>
-        item.public_url ??
-        supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl,
-    );
+  return post.media.flatMap((item) => {
+    if (item.media_type !== "image") return [];
+    if (item.public_url) return [item.public_url];
+    if (!item.storage_path) return [];
+    return [supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl];
+  });
 }
 
 type RawPostDetail = {
@@ -128,6 +131,40 @@ export default function PostDetailPage() {
     badgeCommunityId ? (badges.get(`${badgeCommunityId}:${userId}`) ?? null) : null;
 
   const postImages = useMemo(() => normalizeImages(post), [post]);
+  const postGif = post?.media.find(
+    (item) => item.media_type === "gif" && item.external_id && item.width && item.height,
+  );
+
+  // Âncoras vindas da busca: #comentario-<id> rola até o comentário e o destaca por
+  // uns 2 s; #responder leva o foco à caixa de resposta. Roda quando a publicação e
+  // os comentários terminam de carregar e de novo se só o hash mudar.
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const ready = !loadingPost && !commentsLoading;
+  useEffect(() => {
+    if (!ready) return;
+    function applyHash() {
+      const hash = window.location.hash;
+      if (hash === "#responder") {
+        replyRef.current?.focus();
+        return;
+      }
+      if (!hash.startsWith("#comentario-")) return;
+      const id = hash.slice("#comentario-".length);
+      const element = document.getElementById(`comentario-${id}`);
+      if (!element) return;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      element.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+      setHighlightedId(id);
+    }
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, [ready]);
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = window.setTimeout(() => setHighlightedId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedId]);
 
   useEffect(() => {
     async function loadPost() {
@@ -196,8 +233,9 @@ community_id: rawPost.community_id ?? null,
         media:
           rawPost.media?.map((item) => ({
             ...item,
-            public_url: supabase.storage.from("post-images").getPublicUrl(item.storage_path)
-              .data.publicUrl,
+            public_url: item.storage_path
+              ? supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl
+              : undefined,
           })) ?? [],
         content: rawPost.content,
         created_at: rawPost.created_at,
@@ -260,7 +298,7 @@ community_id: rawPost.community_id ?? null,
       <PageAside />
       <MobileHeader />
 
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12 xl:pr-4">
         {profile ? (
           <ProfileSidebar
             alt="Foto de perfil"
@@ -272,7 +310,7 @@ community_id: rawPost.community_id ?? null,
           />
         ) : null}
 
-        <section className="w-full max-w-3xl px-3 md:px-4 pb-24 sm:pb-10">
+        <section className="w-full min-w-0 max-w-3xl px-3 md:px-4 pb-24 sm:pb-10">
           <div className="rounded-card border border-border-base bg-surface shadow-card overflow-hidden">
             <div className="flex items-center gap-3 border-b border-border-base px-4 py-3">
               <Link href="/" className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-foreground hover:bg-background">
@@ -321,11 +359,19 @@ community_id: rawPost.community_id ?? null,
                       <span className="text-subtitle">·</span>
                       <span className="text-subtitle">{timeAgo(post.created_at)}</span>
                     </div>
-                    <p className="mt-3 whitespace-pre-wrap break-words text-foreground leading-relaxed">
-                      {post.content}
-                    </p>
+                    {!isMediaPlaceholder(post.content) && (
+                      <p className="mt-3 text-foreground leading-relaxed">
+                        <RichText text={post.content} />
+                      </p>
+                    )}
                   </div>
                 </div>
+
+                {postGif && postGif.external_id && postGif.width && postGif.height && (
+                  <div className="mt-4">
+                    <GifMedia id={postGif.external_id} width={postGif.width} height={postGif.height} />
+                  </div>
+                )}
 
                 {postImages.length > 0 && (
                   <div className={postImages.length === 1 ? "mt-4" : "mt-4 grid gap-2 md:grid-cols-2"}>
@@ -426,7 +472,13 @@ community_id: rawPost.community_id ?? null,
               ) : (
                 <div className="flex flex-col gap-4">
                   {comments.map((comment) => (
-                    <div key={comment.id} className="flex gap-3 rounded-2xl border border-border-base bg-background p-4">
+                    <div
+                      key={comment.id}
+                      id={`comentario-${comment.id}`}
+                      className={`flex scroll-mt-24 gap-3 rounded-2xl border border-border-base p-4 transition-colors motion-reduce:transition-none ${
+                        highlightedId === comment.id ? "bg-background-raised" : "bg-background"
+                      }`}
+                    >
                       <ProfileLink
                         href={profileHref(comment.profiles?.username)}
                         tabIndex={-1}
@@ -449,8 +501,8 @@ community_id: rawPost.community_id ?? null,
                           <span className="text-subtitle">·</span>
                           <span className="text-subtitle">{timeAgo(comment.created_at)}</span>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-                          {comment.content}
+                        <p className="mt-2 text-sm leading-relaxed text-foreground">
+                          <RichText text={comment.content} />
                         </p>
                       </div>
                     </div>
@@ -460,6 +512,7 @@ community_id: rawPost.community_id ?? null,
             </section>
           </div>
         </section>
+        <RightRail />
       </main>
 
       <MobileNav />

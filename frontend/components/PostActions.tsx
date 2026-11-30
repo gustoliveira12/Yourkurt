@@ -47,7 +47,7 @@ export default function PostActions({
     ? "carregando comentários"
     : `${comments} ${comments === 1 ? "comentário" : "comentários"}`;
   const commentsText = commentsLoading ? "..." : comments;
-  const commentClass = "flex gap-2 items-center text-foreground hover:text-zinc-600 cursor-pointer";
+  const commentClass = "flex min-h-11 min-w-11 gap-2 items-center justify-center text-foreground hover:text-zinc-600 cursor-pointer";
 
   function handleRepost() {
     const next = !reposted;
@@ -70,7 +70,7 @@ export default function PostActions({
           aria-label={`${liked ? "Descurtir" : "Curtir"}, ${likesCount} ${likesCount === 1 ? "curtida" : "curtidas"}`}
           aria-pressed={liked}
           className={clsx(
-            "flex gap-2 items-center group cursor-pointer transition-colors duration-150",
+            "flex min-h-11 min-w-11 gap-2 items-center justify-center group cursor-pointer transition-colors duration-150",
             liked
               ? "text-rose-500 hover:text-rose-600 [&_svg]:fill-rose-500"
               : "text-foreground dark:hover:text-rose-300 hover:text-rose-600",
@@ -96,7 +96,7 @@ export default function PostActions({
             <span aria-hidden="true">{commentsText}</span>
           </button>
         ) : (
-          <span className="flex gap-2 items-center text-foreground">
+          <span className="flex min-h-11 min-w-11 gap-2 items-center justify-center text-foreground">
             <MessageSquare aria-hidden="true" />
             <span className="sr-only">{commentsLabel}</span>
             <span aria-hidden="true">{commentsText}</span>
@@ -109,7 +109,7 @@ export default function PostActions({
           aria-label={`Repostar, ${loadingInteractions ? "carregando" : `${interactions.repostsCount} reposts`}`}
           aria-pressed={reposted}
           className={clsx(
-            "flex gap-2 items-center cursor-pointer",
+            "flex min-h-11 min-w-11 gap-2 items-center justify-center cursor-pointer",
             reposted
               ? "text-sky-500 fill-sky-500"
               : "text-foreground dark:hover:text-sky-200 hover:text-sky-600",
@@ -125,7 +125,7 @@ export default function PostActions({
         onClick={handleBookmark}
         aria-label={bookmarked ? "Remover dos salvos" : "Salvar post"}
         aria-pressed={bookmarked}
-        className="cursor-pointer py-2 px-4 text-foreground rounded-sm hover:bg-background-brand/15 hover:text-foreground-brand transition-all duration-150"
+        className="flex min-h-11 min-w-11 items-center justify-center cursor-pointer px-3 text-foreground rounded-sm hover:bg-background-brand/15 hover:text-foreground-brand transition-all duration-150"
       >
         <Bookmark
           aria-hidden="true"

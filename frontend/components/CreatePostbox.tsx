@@ -1,8 +1,12 @@
 "use client";
 
+import { MEDIA_PLACEHOLDER } from "@/lib/mediaPlaceholder";
 import { Camera, Send } from "lucide-react";
+import EmojiButton from "@/components/composer/EmojiButton";
+import GifPicker, { type PickedGif } from "@/components/composer/GifPicker";
+import { GIPHY_ID_PATTERN, gifUrls } from "@/lib/giphy";
 import { Avatar } from "./Avatar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_CONTENT_LENGTH } from "@/lib/constants";
 import imageCompression from "browser-image-compression";
@@ -85,7 +89,16 @@ export default function CreatePostbox({
   const [selectedIdentityId, setSelectedIdentityId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedGif, setSelectedGif] = useState<PickedGif | null>(null);
+  const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const gifButtonRef = useRef<HTMLButtonElement | null>(null);
+  const removeGifRef = useRef<HTMLButtonElement | null>(null);
+  const gifPickedRef = useRef(false);
+  // Posição do cursor guardada ao sair da caixa (o seletor de emoji tira o foco).
+  const selectionRef = useRef({ start: 0, end: 0 });
+  const pendingCursorRef = useRef<number | null>(null);
 
   const imagePreviews = useMemo(
     () => selectedImages.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -99,6 +112,14 @@ export default function CreatePostbox({
       });
     };
   }, [imagePreviews]);
+
+  // Depois de inserir um emoji, o cursor vai para logo depois dele.
+  useLayoutEffect(() => {
+    const cursor = pendingCursorRef.current;
+    if (cursor === null) return;
+    pendingCursorRef.current = null;
+    textareaRef.current?.setSelectionRange(cursor, cursor);
+  }, [content]);
 
   useEffect(() => {
     async function loadPostingIdentities() {
@@ -173,6 +194,40 @@ export default function CreatePostbox({
     setError(null);
   }
 
+  function rememberSelection() {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    selectionRef.current = { start: textarea.selectionStart, end: textarea.selectionEnd };
+  }
+
+  function insertEmoji(emoji: string) {
+    // Com o foco na caixa vale a seleção ao vivo; senão, a guardada ao sair dela.
+    const textarea = textareaRef.current;
+    const live = textarea && document.activeElement === textarea;
+    const selection = live
+      ? { start: textarea.selectionStart, end: textarea.selectionEnd }
+      : selectionRef.current;
+    const start = Math.min(selection.start, content.length);
+    const end = Math.min(Math.max(selection.end, start), content.length);
+    const next = content.slice(0, start) + emoji + content.slice(end);
+
+    if (next.length > MAX_CONTENT_LENGTH) {
+      setError(`O post pode ter no máximo ${MAX_CONTENT_LENGTH} caracteres.`);
+      return;
+    }
+
+    const cursor = start + emoji.length;
+    selectionRef.current = { start: cursor, end: cursor };
+    if (next === content) {
+      // Nada muda no texto (emoji igual à seleção): o efeito não rodaria.
+      textarea?.setSelectionRange(cursor, cursor);
+    } else {
+      pendingCursorRef.current = cursor;
+      setContent(next);
+    }
+    setError(null);
+  }
+
   function removeImage(index: number) {
     setSelectedImages((prev) => prev.filter((_, i) => i !== index));
   }
@@ -234,7 +289,12 @@ export default function CreatePostbox({
 
   async function handleSubmit() {
     const trimmed = content.trim();
-    if ((!trimmed && selectedImages.length === 0) || submitting || !selectedIdentity) return;
+    if (
+      (!trimmed && selectedImages.length === 0 && !selectedGif) ||
+      submitting ||
+      !selectedIdentity
+    )
+      return;
 
     setSubmitting(true);
     setError(null);
@@ -247,7 +307,7 @@ export default function CreatePostbox({
         user_id: userId,
         author_team_page_id: selectedIdentity.type === "team" ? selectedIdentity.id : null,
         community_id: community?.id ?? null,
-        content: trimmed || "[midia]",
+        content: trimmed || MEDIA_PLACEHOLDER,
         is_public: true,
       })
       .select("id, user_id, author_team_page_id, community_id, content, created_at, likes_count")
@@ -262,7 +322,33 @@ export default function CreatePostbox({
     // 2) + 3) Upload compressed images, then register them in post_media.
     let media: PostMedia[] = [];
     let uploadFailed = false;
-    if (selectedImages.length > 0) {
+    let gifErrorMessage: string | null = null;
+    if (selectedGif) {
+      // O GIF não vai para o Storage: só o id da GIPHY e o tamanho ficam no banco.
+      const { data: gifRow, error: gifError } = await supabase
+        .from("post_media")
+        .insert({
+          post_id: data.id,
+          media_type: "gif" as const,
+          external_id: selectedGif.id,
+          width: selectedGif.width,
+          height: selectedGif.height,
+          storage_path: null,
+        })
+        .select("id, post_id, storage_path, media_type, created_at, external_id, width, height")
+        .single();
+
+      if (gifError || !gifRow) {
+        uploadFailed = true;
+        gifErrorMessage = gifError?.message.includes("gif_limit")
+          ? "Cada post pode ter só um GIF."
+          : gifError?.message.includes("gif_with_images")
+            ? "Um GIF não pode ser publicado junto com fotos."
+            : "Falha ao anexar o GIF.";
+      } else {
+        media = [gifRow as PostMedia];
+      }
+    } else if (selectedImages.length > 0) {
       try {
         const result = await uploadPostMedia(supabase, data.id);
         media = result.media;
@@ -283,7 +369,11 @@ export default function CreatePostbox({
           `Falha ao enviar mídia e ao desfazer o post: ${rollbackError.message}`,
         );
       } else {
-        setError("Falha ao enviar mídia. O post foi removido automaticamente.");
+        setError(
+          gifErrorMessage
+            ? `${gifErrorMessage} O post foi removido automaticamente.`
+            : "Falha ao enviar mídia. O post foi removido automaticamente.",
+        );
       }
 
       setSubmitting(false);
@@ -307,8 +397,9 @@ export default function CreatePostbox({
       author_badge: authorBadge,
       media: media.map((item) => ({
         ...item,
-        public_url: supabase.storage.from("post-images").getPublicUrl(item.storage_path)
-          .data.publicUrl,
+        public_url: item.storage_path
+          ? supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl
+          : undefined,
       })),
       profiles: {
         name: selectedIdentity.name,
@@ -322,6 +413,8 @@ export default function CreatePostbox({
 
     setContent("");
     setSelectedImages([]);
+    setSelectedGif(null);
+    selectionRef.current = { start: 0, end: 0 };
     setError(null);
     setSubmitting(false);
   }
@@ -367,6 +460,9 @@ export default function CreatePostbox({
           <textarea
             aria-label="Escreva seu post"
             placeholder={community ? `Publicar em c/${community.slug}` : "O que está passando pela sua órbita?"}
+            ref={textareaRef}
+            onSelect={rememberSelection}
+            onBlur={rememberSelection}
             className="bg-background-raised w-full rounded-control transition-all duration-100 border border-border-base px-4 py-2 placeholder:text-subtitle text-foreground resize-none min-h-[80px] disabled:opacity-50"
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -386,12 +482,35 @@ export default function CreatePostbox({
               <button
                 type="button"
                 onClick={() => removeImage(index)}
-                className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-1 text-xs font-bold text-white"
+                className="absolute right-2 top-2 flex min-h-11 min-w-11 items-center justify-center rounded-md bg-black/70 px-2 py-1 text-xs font-bold text-white"
               >
                 Remover
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {selectedGif && GIPHY_ID_PATTERN.test(selectedGif.id) && (
+        <div className="relative w-fit max-w-full overflow-hidden rounded-lg border border-border-base bg-background">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={gifUrls(selectedGif.id).preview}
+            alt={selectedGif.title || "GIF escolhido"}
+            width={selectedGif.width}
+            height={selectedGif.height}
+            referrerPolicy="no-referrer"
+            className="block h-auto max-h-48 w-auto max-w-full object-contain"
+          />
+          <button
+            ref={removeGifRef}
+            type="button"
+            onClick={() => setSelectedGif(null)}
+            disabled={submitting}
+            className="absolute right-2 top-2 flex min-h-11 min-w-11 items-center justify-center rounded-md bg-black/70 px-2 py-1 text-xs font-bold text-white disabled:opacity-50"
+          >
+            Remover
+          </button>
         </div>
       )}
 
@@ -404,14 +523,14 @@ export default function CreatePostbox({
         onChange={handleImageSelect}
       />
 
-      <div className="flex gap-4 h-10">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={submitting}
+            disabled={submitting || selectedGif !== null}
             aria-label="Adicionar fotos"
-            className="justify-center aspect-square md:aspect-auto text-sm font-medium flex border border-border-base text-foreground rounded-sm px-2 h-full gap-2 items-center hover:bg-purple-200 hover:border-purple-600  dark:hover:border-purple-400 dark:hover:bg-purple-500/10 transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed"
+            className="justify-center min-h-11 min-w-11 text-sm font-medium flex border border-border-base text-foreground rounded-sm px-2 gap-2 items-center hover:bg-purple-200 hover:border-purple-600  dark:hover:border-purple-400 dark:hover:bg-purple-500/10 transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Camera
               size={18}
@@ -419,17 +538,52 @@ export default function CreatePostbox({
             />
             <span className="hidden md:flex">Foto</span>
           </button>
+          <button
+            ref={gifButtonRef}
+            type="button"
+            onClick={() => setGifPickerOpen(true)}
+            disabled={submitting || selectedImages.length > 0 || selectedGif !== null}
+            aria-label="Adicionar GIF"
+            aria-haspopup="dialog"
+            className="justify-center min-h-11 min-w-11 text-sm font-medium flex border border-border-base text-foreground rounded-sm px-2 gap-2 items-center hover:bg-purple-200 hover:border-purple-600  dark:hover:border-purple-400 dark:hover:bg-purple-500/10 transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <span aria-hidden="true" className="text-xs font-bold text-purple-600 dark:text-purple-400">
+              GIF
+            </span>
+          </button>
+          <EmojiButton onPick={insertEmoji} disabled={submitting} />
         </div>
         <button
           type="button"
           onClick={() => void handleSubmit()}
-          disabled={(!content.trim() && selectedImages.length === 0) || submitting}
+          disabled={
+            (!content.trim() && selectedImages.length === 0 && !selectedGif) || submitting
+          }
           aria-label={submitting ? "Publicando" : "Publicar"}
-          className="flex justify-center items-center h-full w-12 btn-gradient rounded-sm font-bold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-150"
+          className="flex justify-center items-center min-h-11 w-12 btn-gradient rounded-sm font-bold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-150"
         >
           <Send size={20} aria-hidden="true" />
         </button>
       </div>
+
+      {gifPickerOpen && (
+        <GifPicker
+          onPick={(gif) => {
+            gifPickedRef.current = true;
+            setSelectedGif(gif);
+          }}
+          onClose={() => {
+            setGifPickerOpen(false);
+            // O botão GIF fica desabilitado depois da escolha: o foco vai para
+            // "Remover". Sem escolha, volta para o botão que abriu o seletor.
+            const picked = gifPickedRef.current;
+            gifPickedRef.current = false;
+            window.requestAnimationFrame(() =>
+              (picked ? removeGifRef.current : gifButtonRef.current)?.focus(),
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

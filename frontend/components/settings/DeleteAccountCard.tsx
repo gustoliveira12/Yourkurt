@@ -50,7 +50,8 @@ async function removePostImages(supabase: SupabaseClient, userId: string) {
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) return;
 
-    const paths = data.map((item) => item.storage_path);
+    // O filtro "like" já exclui os GIFs (storage_path nulo); o flatMap só ajusta o tipo.
+    const paths = data.flatMap((item) => (item.storage_path ? [item.storage_path] : []));
     const { error: removeError } = await supabase.storage
       .from("post-images")
       .remove(paths);

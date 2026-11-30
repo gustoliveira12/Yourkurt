@@ -6,6 +6,7 @@ import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import RightNavbar from "@/components/PostComposer";
+import RightRail from "@/components/rightrail/RightRail";
 import PostCard from "@/components/UserPost";
 import { themeLabel } from "@/lib/communities";
 import { useCommunity } from "@/lib/hooks/useCommunity";
@@ -37,7 +38,7 @@ export default function CommunityPage() {
     <div className="w-dvw min-h-dvh overflow-hidden relative flex h-screen items-center justify-center bg-background font-sans gap-2">
       <PageAside />
       <MobileHeader />
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-6 sm:pt-12 xl:pr-4">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-6 sm:pt-12 xl:pr-4">
         <ProfileSidebar
           alt="Foto de perfil"
           size={1}
@@ -188,8 +189,7 @@ export default function CommunityPage() {
           )}
         </section>
         </div>
-        {/* Reserva a largura da coluna da direita da tela inicial para a coluna central ter a mesma largura do feed. */}
-        <div aria-hidden="true" className="hidden w-80 shrink-0 xl:block" />
+        <RightRail />
       </main>
       <MobileNav />
     </div>

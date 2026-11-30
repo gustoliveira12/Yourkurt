@@ -3,6 +3,7 @@ import {
   BellIcon,
   GearSixIcon,
   HouseIcon,
+  MagnifyingGlassIcon,
   UserIcon,
   UsersFourIcon,
   UsersIcon,
@@ -23,6 +24,7 @@ export type NavItem = {
 // inferior no celular). Antes, cada página tinha a própria cópia.
 export const NAV_ITEMS: NavItem[] = [
   { label: "Feed", to: "/", icon: HouseIcon },
+  { label: "Buscar", to: "/busca", icon: MagnifyingGlassIcon },
   { label: "Perfil", to: "/perfil", icon: UserIcon },
   { label: "Amigos", to: "/friends", icon: UsersIcon },
   { label: "Comunidade", to: "/communities", icon: UsersFourIcon },

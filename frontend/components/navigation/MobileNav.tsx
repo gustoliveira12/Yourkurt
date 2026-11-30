@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS, isPathActive } from "./navItems";
+import MobilePostButton from "./MobilePostButton";
 
 // Barra inferior do celular. Usa a mesma lista de links do menu lateral.
 export default function MobileNav() {
   const pathname = usePathname();
 
   return (
+    <>
+    <MobilePostButton />
     <nav
       aria-label="Menu principal"
       className="flex justify-between items-center fixed bottom-0 sm:hidden w-dvw px-8 py-3 bg-background z-50"
@@ -33,5 +36,6 @@ export default function MobileNav() {
         );
       })}
     </nav>
+    </>
   );
 }

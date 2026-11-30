@@ -5,6 +5,7 @@ import { DevBadge } from "@/components/DevBadge";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
+import RightRail from "@/components/rightrail/RightRail";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import PostCard from "@/components/UserPost";
 import { usePosts } from "@/lib/hooks/usePosts";
@@ -174,7 +175,7 @@ export default function PublicProfilePage() {
       <PageAside />
       <MobileHeader />
 
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12 xl:pr-4">
         <ProfileSidebar
           alt="Foto de perfil"
           size={1}
@@ -184,7 +185,7 @@ export default function PublicProfilePage() {
           headerUrl={viewer.headerUrl || null}
         />
 
-        <section className="w-full max-w-4xl px-3 md:px-4 pb-24 sm:pb-10">
+        <section className="w-full min-w-0 max-w-4xl px-3 md:px-4 pb-24 sm:pb-10">
           {loading ? (
             <p className="py-8 text-center text-subtitle">Carregando perfil...</p>
           ) : error || !profile ? (
@@ -239,7 +240,7 @@ export default function PublicProfilePage() {
                     </span>
                   )}
                   {profile.can_view && (
-                    <p className="mt-3 text-foreground leading-relaxed max-w-2xl">
+                    <p className="mt-3 text-foreground leading-relaxed max-w-2xl whitespace-pre-wrap break-words">
                       {profile.bio || "Sem bio."}
                     </p>
                   )}
@@ -259,7 +260,7 @@ export default function PublicProfilePage() {
                     <Link
                       href={profile.website}
                       target="_blank"
-                      className="inline-flex items-center gap-1.5 text-foreground-brand hover:underline"
+                      className="inline-flex min-w-0 items-center gap-1.5 break-all text-foreground-brand hover:underline"
                     >
                       <GlobeHemisphereWestIcon size={16} weight="fill" />
                       {profile.website.replace(/^https?:\/\//, "")}
@@ -286,7 +287,7 @@ export default function PublicProfilePage() {
                 </div>
               </div>
 
-              <div className="border-t border-border-base px-5 md:px-7 py-2">
+              <div className="border-t border-border-base px-1 sm:px-5 md:px-7 py-2">
                 <ul className="divide-y divide-border-base">
                   {!profile.can_view ? (
                     <li className="py-8 text-center text-foreground-muted">
@@ -319,6 +320,7 @@ export default function PublicProfilePage() {
             </div>
           )}
         </section>
+        <RightRail />
       </main>
       <MobileNav />
     </div>

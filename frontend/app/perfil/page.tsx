@@ -5,8 +5,10 @@ import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
-import RightNavbar from "@/components/PostComposer";
+import RightRail from "@/components/rightrail/RightRail";
 import PostCard from "@/components/UserPost";
+import { RichText } from "@/components/RichText";
+import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { type PostMedia, usePosts } from "@/lib/hooks/usePosts";
 import { useUserReplies } from "@/lib/hooks/useUserReplies";
 import { createClient } from "@/lib/supabase/client";
@@ -84,7 +86,6 @@ export default function ProfilePage() {
     posts,
     loading: postsLoading,
     error: postsError,
-    addPost,
     deletePost,
     deletingPostId,
   } = usePosts({ authorId: profile.id || null }); // null enquanto o perfil carrega: não busca nada
@@ -396,14 +397,12 @@ export default function ProfilePage() {
   function getReplyPostImages(media?: PostMedia[] | null) {
     if (!Array.isArray(media) || media.length === 0) return [];
 
-    return media
-      .filter((item) => item.media_type === "image")
-      .map(
-        (item) =>
-          item.public_url ??
-          supabase.storage.from("post-images").getPublicUrl(item.storage_path).data
-            .publicUrl,
-      );
+    return media.flatMap((item) => {
+      if (item.media_type !== "image") return [];
+      if (item.public_url) return [item.public_url];
+      if (!item.storage_path) return [];
+      return [supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl];
+    });
   }
 
   return (
@@ -411,7 +410,7 @@ export default function ProfilePage() {
       <PageAside />
       <MobileHeader />
 
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12 xl:pr-4">
         <ProfileSidebar
           alt="Foto de perfil"
           size={1}
@@ -421,7 +420,7 @@ export default function ProfilePage() {
           headerUrl={profile.headerUrl || null}
         />
 
-        <section className="w-full max-w-4xl px-3 md:px-4 pb-24 sm:pb-10">
+        <section className="flex w-full min-w-0 max-w-4xl flex-col gap-4 px-3 md:px-4 pb-24 sm:pb-10">
           <div className="rounded-card overflow-hidden border border-border-base bg-surface shadow-card">
             <div className="relative h-38 md:h-56 gradient-to-l overflow-hidden">
               {profile.headerUrl && (
@@ -555,7 +554,7 @@ export default function ProfilePage() {
                       {profile.isTestAccount && <DevBadge />}
                     </div>
                     <p className="text-subtitle">u/{profile.username || "usuario"}</p>
-                    <p className="mt-3 text-foreground leading-relaxed max-w-2xl">
+                    <p className="mt-3 text-foreground leading-relaxed max-w-2xl whitespace-pre-wrap break-words">
                       {profile.bio || "Adicione uma bio para aparecer aqui."}
                     </p>
                   </div>
@@ -573,7 +572,7 @@ export default function ProfilePage() {
                       <Link
                         href={profile.website}
                         target="_blank"
-                        className="inline-flex items-center gap-1.5 text-foreground-brand hover:underline"
+                        className="inline-flex min-w-0 items-center gap-1.5 break-all text-foreground-brand hover:underline"
                       >
                         <GlobeHemisphereWestIcon size={16} weight="fill" />
                         {profile.website.replace(/^https?:\/\//, "")}
@@ -636,7 +635,7 @@ export default function ProfilePage() {
                 })}
               </div>
 
-              <div className="px-5 md:px-7 py-2">
+              <div className="px-1 sm:px-5 md:px-7 py-2">
                 {postsError && (
                   <p className="py-2 text-sm text-red-600">{postsError}</p>
                 )}
@@ -732,9 +731,12 @@ export default function ProfilePage() {
                                   </div>
                                 </div>
 
-                                <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-sm text-foreground">
-                                  {reply.posts.content}
-                                </p>
+                                {!isMediaPlaceholder(reply.posts.content) && (
+                                  <RichText
+                                    text={reply.posts.content}
+                                    className="mt-3 block line-clamp-3 text-sm text-foreground"
+                                  />
+                                )}
 
                                 {replyImages.length > 0 && (
                                   <div className="mt-3 grid grid-cols-2 gap-2">
@@ -761,9 +763,10 @@ export default function ProfilePage() {
                               <p className="text-xs font-bold uppercase tracking-wider text-subtitle">
                                 Seu comentário
                               </p>
-                              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-                                {reply.content}
-                              </p>
+                              <RichText
+                                text={reply.content}
+                                className="mt-2 block text-sm leading-relaxed text-foreground"
+                              />
                             </div>
                           </article>
                         );
@@ -780,7 +783,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        <RightNavbar onPostCreated={addPost} className="hidden sm:flex" />
+        <RightRail />
       </main>
 
       <MobileNav />

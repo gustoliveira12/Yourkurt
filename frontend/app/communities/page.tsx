@@ -4,6 +4,7 @@ import { CommunityCard } from "@/components/communities/CommunityCard";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
+import RightRail from "@/components/rightrail/RightRail";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import {
   COMMUNITY_COLUMNS,
@@ -117,7 +118,7 @@ export default function CommunitiesPage() {
     <div className="w-dvw min-h-dvh overflow-hidden relative flex h-screen items-center justify-center bg-background font-sans gap-4">
       <PageAside />
       <MobileHeader />
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12 xl:pr-4">
         <ProfileSidebar
           alt="Foto de perfil"
           size={1}
@@ -126,7 +127,7 @@ export default function CommunitiesPage() {
           src={profile?.avatarUrl ?? null}
           headerUrl={profile?.headerUrl}
         />
-        <section className="w-full max-w-4xl px-3 md:px-4 pb-24 sm:pb-10">
+        <section className="w-full min-w-0 max-w-4xl px-3 md:px-4 pb-24 sm:pb-10">
           <div className="rounded-card overflow-hidden border border-border-base bg-surface shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-base px-5 py-5">
               <h1 className="text-xl font-black text-foreground">Comunidades</h1>
@@ -236,6 +237,7 @@ export default function CommunitiesPage() {
             )}
           </div>
         </section>
+        <RightRail />
       </main>
       <MobileNav />
     </div>
