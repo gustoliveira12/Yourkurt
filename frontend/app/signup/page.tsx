@@ -7,6 +7,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  PASSWORD_RULES_HINT,
+  PWNED_PASSWORD_MESSAGE,
+  getAuthErrorMessage,
+  validateNewPassword,
+} from "@/lib/password";
+import { checkPwnedPassword } from "@/lib/pwnedPassword";
 import { BellIcon, Lightbulb, LockIcon, Palette } from "lucide-react";
 //TODO: TIRAR ALERT DO NAVEGADOR, E MOSTRAR MENSAGEM DE ERRO NA TELA
 const supabase = createClient();
@@ -49,13 +56,9 @@ export default function SignupPage() {
       return;
     }
 
-    if (!password.trim()) {
-      setMessage("A senha é obrigatória.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setMessage("As senhas não coincidem.");
+    const passwordError = validateNewPassword(password, confirmPassword);
+    if (passwordError) {
+      setMessage(passwordError);
       return;
     }
 
@@ -63,6 +66,10 @@ export default function SignupPage() {
     setMessage("");
 
     try {
+      if ((await checkPwnedPassword(password)) === "pwned") {
+        throw new Error(PWNED_PASSWORD_MESSAGE);
+      }
+
       const origin =
         typeof window !== "undefined" ? window.location.origin : "";
       const emailRedirectTo = origin
@@ -85,7 +92,7 @@ export default function SignupPage() {
         },
       });
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(getAuthErrorMessage(error.message));
 
       const encodedEmail = encodeURIComponent(email.trim());
       router.replace(`/signup/verify-email?email=${encodedEmail}`);
@@ -178,9 +185,14 @@ export default function SignupPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 minLength={8}
+                autoComplete="new-password"
+                aria-describedby="regras-senha"
                 className="rounded-xl border border-border-base bg-background px-3.5 py-2.5 text-foreground placeholder:text-subtitle"
                 placeholder="Mínimo de 8 caracteres"
               />
+              <span id="regras-senha" className="text-xs font-normal text-subtitle">
+                {PASSWORD_RULES_HINT}
+              </span>
             </label>
 
             <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground md:col-span-1">
@@ -191,6 +203,7 @@ export default function SignupPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 minLength={8}
+                autoComplete="new-password"
                 className="rounded-xl border border-border-base bg-background px-3.5 py-2.5 text-foreground placeholder:text-subtitle"
                 placeholder="Repita sua senha"
               />
@@ -269,7 +282,7 @@ export default function SignupPage() {
             </div>
 
             {message && (
-              <p className="md:col-span-2 rounded-lg border border-border-base bg-background px-3 py-2 text-sm text-foreground">
+              <p role="status" className="md:col-span-2 rounded-lg border border-border-base bg-background px-3 py-2 text-sm text-foreground">
                 {message}
               </p>
             )}

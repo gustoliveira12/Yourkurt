@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { validateNewPassword } from "@/lib/password";
+import {
+  PASSWORD_RULES_HINT,
+  PWNED_PASSWORD_MESSAGE,
+  validateNewPassword,
+} from "@/lib/password";
+import { checkPwnedPassword } from "@/lib/pwnedPassword";
 import { resetPassword } from "./actions";
 
 export default function ResetPasswordPage() {
@@ -41,6 +46,11 @@ export default function ResetPasswordPage() {
     setMessage("");
 
     try {
+      if ((await checkPwnedPassword(password)) === "pwned") {
+        setMessage(PWNED_PASSWORD_MESSAGE);
+        return;
+      }
+
       const result = await resetPassword(password, confirmPassword);
 
       if (result.status === "ok") {
@@ -82,9 +92,13 @@ export default function ResetPasswordPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
+              aria-describedby="regras-senha"
               required
               className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-400/30 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
             />
+            <span id="regras-senha" className="text-xs font-normal text-neutral-600 dark:text-neutral-300">
+              {PASSWORD_RULES_HINT}
+            </span>
           </label>
           <label className="flex flex-col gap-2 text-sm font-medium">
             Confirmar nova senha
