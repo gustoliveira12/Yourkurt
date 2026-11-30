@@ -28,8 +28,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Perfil", to: "/perfil", icon: UserIcon },
   { label: "Amigos", to: "/friends", icon: UsersIcon },
   { label: "Comunidade", to: "/communities", icon: UsersFourIcon },
-  { label: "Configurações", to: "/settings", icon: GearSixIcon },
   { label: "Notificações", to: "/notificacoes", icon: BellIcon, desktopOnly: true, showUnreadBadge: true },
+  { label: "Configurações", to: "/settings", icon: GearSixIcon },
 ];
 
 function normalizePath(path: string): string {
