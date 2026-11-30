@@ -220,7 +220,7 @@ export default function SuperAdminPage() {
         <PageAside />
         <MobileHeader />
 
-        <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+        <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12">
           <ProfileSidebar
             alt="Foto de perfil"
             size={1}
@@ -256,7 +256,7 @@ export default function SuperAdminPage() {
       <PageAside />
       <MobileHeader />
 
-      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-20 gap-4 sm:pt-12">
+      <main className="overflow-auto h-dvh flex-1 w-full flex items-start justify-center pt-24 gap-4 sm:pt-12">
         <ProfileSidebar
           alt="Foto de perfil"
           size={1}
@@ -266,7 +266,7 @@ export default function SuperAdminPage() {
           headerUrl={profile.headerUrl}
         />
 
-        <section className="w-full max-w-5xl px-3 md:px-4 pb-24 sm:pb-10">
+        <section className="w-full min-w-0 max-w-5xl px-3 md:px-4 pb-24 sm:pb-10">
           <div className="rounded-card border border-border-base bg-surface shadow-card p-6 md:p-8">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -275,7 +275,7 @@ export default function SuperAdminPage() {
                   Gestão de usuários, papéis administrativos e permissões críticas.
                 </p>
               </div>
-              <span className="hidden md:inline-flex rounded-full border border-border-base px-3 py-1 text-xs font-bold uppercase tracking-wider text-foreground">
+              <span className="hidden xl:inline-flex shrink-0 rounded-full border border-border-base px-3 py-1 text-xs font-bold uppercase tracking-wider text-foreground">
                 Administração
               </span>
             </div>
@@ -287,7 +287,7 @@ export default function SuperAdminPage() {
             )}
 
             <div className="mt-6 rounded-xl border border-border-base bg-background p-3 md:p-4 flex flex-col gap-3">
-              <div className="flex items-center gap-2 rounded-lg border border-border-base bg-background-raised px-3 py-2 w-full md:max-w-md">
+              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border-base bg-background-raised px-3 py-2 w-full md:max-w-md">
                 <MagnifyingGlassIcon size={16} className="text-subtitle" />
                 <input
                   type="text"
@@ -298,7 +298,7 @@ export default function SuperAdminPage() {
                 />
               </div>
 
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <label htmlFor="role-filter" className="text-xs font-bold uppercase tracking-wider text-subtitle">
                     Papel
@@ -307,7 +307,7 @@ export default function SuperAdminPage() {
                     id="role-filter"
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
-                    className="rounded-md border border-border-base bg-background-raised px-2 py-2 text-sm text-foreground"
+                    className="min-w-0 max-w-full rounded-md border border-border-base bg-background-raised px-2 py-2 text-sm text-foreground"
                   >
                     <option value="all">Todos</option>
                     <option value="super_admin">Super Admin</option>
@@ -324,7 +324,7 @@ export default function SuperAdminPage() {
                     id="sort-by"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortBy)}
-                    className="rounded-md border border-border-base bg-background-raised px-2 py-2 text-sm text-foreground"
+                    className="min-w-0 max-w-full rounded-md border border-border-base bg-background-raised px-2 py-2 text-sm text-foreground"
                   >
                     <option value="created_desc">Mais novos</option>
                     <option value="created_asc">Mais antigos</option>
@@ -351,7 +351,7 @@ export default function SuperAdminPage() {
               Mostrando {visibleUsers.length} de {users.length} usuário(s).
             </p>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-border-base">
+            <div className="mt-6 overflow-x-auto rounded-xl border border-border-base">
               {loadingUsers ? (
                 <div className="p-4 text-sm text-subtitle">Carregando usuários...</div>
               ) : users.length === 0 ? (
@@ -359,7 +359,7 @@ export default function SuperAdminPage() {
               ) : visibleUsers.length === 0 ? (
                 <div className="p-4 text-sm text-subtitle">Nenhum usuário corresponde aos filtros atuais.</div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-background">
                     <tr className="text-left text-subtitle">
                       <th className="px-4 py-3 font-bold">Usuário</th>

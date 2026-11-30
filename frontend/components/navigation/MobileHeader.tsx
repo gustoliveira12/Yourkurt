@@ -15,7 +15,7 @@ export default function MobileHeader() {
   const unread = useUnreadNotifications();
 
   return (
-    <header className="w-dvw h-20 fixed top-0 sm:hidden flex justify-between items-center bg-surface shadow-overflow-light dark:shadow-overflow-dark z-50 px-4">
+    <header className="w-dvw h-20 fixed top-0 sm:hidden flex justify-between items-center bg-surface border-b border-border-base z-50 px-4">
       {/* Logo, não título: cada página tem o próprio h1. */}
       <Link href="/" className="text-2xl font-black gradient-to-l text-transparent bg-clip-text">
         Yourkurt

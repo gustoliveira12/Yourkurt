@@ -118,7 +118,7 @@ export default function LoginPage() {
               <div className="flex justify-end text-sm">
                 <Link
                   href="/esqueci-senha"
-                  className="text-orange-700 hover:underline dark:text-orange-400"
+                  className="inline-flex min-h-11 items-center text-orange-700 hover:underline dark:text-orange-400"
                 >
                   Esqueci minha senha
                 </Link>

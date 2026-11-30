@@ -110,6 +110,14 @@
     outline-offset: 3px;
     outline: 2px solid var(--foreground-brand);
   }
+
+  /* No celular a barra inferior e o botão flutuante de post ficam por cima do
+     fim da página: a folga deixa o último item rolar até acima deles. */
+  @media (max-width: 639px) {
+    main {
+      padding-bottom: 6rem;
+    }
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -195,4 +203,12 @@ body {
 ::selection {
   background: var(--background-brand);
   color: var(--foreground-inverted);
+}
+
+/* A biblioteca de emojis capitaliza os títulos ("Carinhas E Pessoas"); aqui
+   eles aparecem exatamente como configurados. */
+.yk-emoji-picker .epr-emoji-category-label,
+.yk-emoji-picker .epr-category-label-appearance {
+  /* O estilo da biblioteca é gerado com seletor de várias classes. */
+  text-transform: none !important;
 }

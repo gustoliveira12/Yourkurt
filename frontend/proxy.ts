@@ -69,7 +69,9 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isPublicRoute = PUBLIC_ROUTES.has(pathname);
 
-  if (!user && !isPublicRoute) {
+  // /api/gifs responde 401 em JSON por conta própria; o redirecionamento
+  // para /login devolveria HTML a quem consome a API.
+  if (!user && !isPublicRoute && pathname !== "/api/gifs") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return withPreservedHeaders(response, NextResponse.redirect(url));
