@@ -70,7 +70,8 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Dados técnicos:</strong> um cookie de sessão, necessário para manter você
-              conectado, e a preferência de tema guardada no seu navegador. Não usamos cookies de
+              conectado, e algumas preferências guardadas só no seu navegador: o tema (claro ou escuro), os emojis
+              usados recentemente, e os posts que você marcou como repostados ou salvos. Não usamos cookies de
               publicidade nem ferramentas de rastreamento.
             </li>
           </ul>
@@ -121,10 +122,23 @@ export default function PrivacyPolicyPage() {
               a sua configuração de privacidade.
             </li>
             <li>
+              Seus comentários seguem a visibilidade do post em que foram feitos: em post público ou
+              de comunidade, qualquer pessoa com conta pode vê-los, mesmo que o seu perfil seja
+              privado.
+            </li>
+            <li>
               Do aniversário, as outras pessoas veem só o dia e o mês, nunca o ano.
             </li>
             <li>Seu e-mail não aparece para outras pessoas.</li>
           </ul>
+          <p>
+            <strong>Busca:</strong> seu nome, nome de usuário e foto aparecem na busca para as
+            pessoas com conta, mesmo que o seu perfil seja privado. Os posts feitos no seu perfil,
+            quando ele é privado, só aparecem na busca para os seguidores aprovados e nunca entram
+            nos assuntos do momento. Seus comentários seguem a visibilidade do post em que foram
+            feitos: num post público ou de comunidade, eles aparecem na busca e as hashtags deles
+            contam nos assuntos do momento, mesmo que o seu perfil seja privado.
+          </p>
         </Section>
 
         <Section title="5. Com quem compartilhamos">
@@ -140,6 +154,13 @@ export default function PrivacyPolicyPage() {
               <strong>Vercel:</strong> hospedagem do site.
             </li>
           </ul>
+          <p>
+            <strong>GIFs (GIPHY):</strong> ao buscar um GIF, o texto da sua busca é enviado à
+            GIPHY pelo servidor do Yourkurt, sem o seu endereço IP. Já as imagens dos GIFs, tanto
+            as prévias que aparecem ao escolher um GIF na caixa de post quanto os GIFs dentro dos
+            posts, são carregadas diretamente dos servidores da GIPHY, que recebem o endereço IP
+            de quem está vendo.
+          </p>
           <p>
             Os servidores desses serviços podem ficar fora do Brasil. Nesse caso, a transferência
             segue as garantias previstas na LGPD (art. 33).

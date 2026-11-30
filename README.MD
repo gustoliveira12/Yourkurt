@@ -18,6 +18,7 @@ Yourkurt é uma rede social interna inspirada no Orkut, focada em perfis, posts 
 
 **Posts e interações**
 - Feed de posts com até 2.500 caracteres e várias imagens por post (comprimidas no navegador antes do envio).
+- GIFs da GIPHY (um por post, sem misturar com fotos) e seletor de emojis na caixa de post. O Yourkurt guarda só o id do GIF; a imagem vem da GIPHY. Com "reduzir movimento" ligado, o GIF aparece parado, com o botão "Reproduzir GIF". Precisa da variável `GIPHY_API_KEY`.
 - Página de detalhe do post com comentários de até 2.500 caracteres.
 - Curtidas e contagem de comentários e reposts.
 - Aba de respostas no perfil.
@@ -29,6 +30,12 @@ Yourkurt é uma rede social interna inspirada no Orkut, focada em perfis, posts 
 - Posts de comunidade são públicos para todas as pessoas com conta e aparecem com "em c/<slug>".
 - Admins podem apagar posts de comunidade.
 - Etiquetas ao lado do nome, como "Admin".
+
+**Hashtags e busca**
+- Hashtags nos posts e comentários viram links para a busca (`#tag`).
+- "Assuntos do momento": as hashtags mais usadas (contando posts e comentários) nas últimas 24 horas (7 dias quando há poucas), só com conteúdo visível para todos.
+- Busca em `/busca` no estilo do Twitter, com abas Principais, Recentes, Pessoas, Comunidades e Mídia, e filtros por quem você segue e pelas suas comunidades. Os comentários também aparecem como resultados, como as respostas na busca do Twitter, com atalhos para o comentário e para responder.
+- Sugestões de perfis e comunidades enquanto você digita, ignorando acentos e maiúsculas.
 
 **Páginas de equipe e administração**
 - Páginas de equipe: membros autorizados podem publicar em nome da equipe.
@@ -91,6 +98,8 @@ O `frontend/.env.local` precisa de:
 NEXT_PUBLIC_SUPABASE_URL=<url-do-projeto-no-supabase>
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<chave-anon-do-supabase>
 ```
+
+Opcional: `GIPHY_API_KEY=<chave-da-giphy>` habilita a busca de GIFs (`/api/gifs`). A chave fica só no servidor; sem ela a rota responde 503 e os GIFs ficam indisponíveis.
 
 Para usar um banco local, rode `supabase start` e `supabase db reset` na raiz e coloque a URL e a chave anon mostradas por `supabase status` em `frontend/.env.development.local` (no `pnpm dev`, ele tem prioridade sobre o `.env.local`). O seed cria os usuários `dev1@yourkurt.test` (super admin, perfil público), `dev2@yourkurt.test` (perfil privado) e `dev3@yourkurt.test` (perfil público, amigo do dev1), todos com a senha `dev123`.
 
