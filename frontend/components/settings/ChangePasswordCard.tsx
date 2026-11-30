@@ -3,7 +3,13 @@
 import { LockKeyIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { getAuthErrorMessage, validateNewPassword } from "@/lib/password";
+import {
+  PASSWORD_RULES_HINT,
+  PWNED_PASSWORD_MESSAGE,
+  getAuthErrorMessage,
+  validateNewPassword,
+} from "@/lib/password";
+import { checkPwnedPassword } from "@/lib/pwnedPassword";
 import CollapsibleCard from "./CollapsibleCard";
 
 const inputClass =
@@ -61,6 +67,10 @@ export default function ChangePasswordCard() {
     setMessage("");
 
     try {
+      if ((await checkPwnedPassword(newPassword)) === "pwned") {
+        throw new Error(PWNED_PASSWORD_MESSAGE);
+      }
+
       const { data: userData, error: userError } = await supabase.auth.getUser();
       const email = userData.user?.email;
       if (userError || !email) {
@@ -134,9 +144,13 @@ export default function ChangePasswordCard() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
+              aria-describedby="regras-nova-senha"
               className={inputClass}
               required
             />
+            <span id="regras-nova-senha" className="text-xs font-normal text-subtitle">
+              {PASSWORD_RULES_HINT}
+            </span>
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
             Confirmar nova senha
