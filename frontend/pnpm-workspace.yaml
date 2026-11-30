@@ -1,2 +1,12 @@
 allowBuilds:
   unrs-resolver: true
+
+# Só instala versões publicadas há pelo menos 7 dias (em minutos). Dá tempo de
+# um pacote comprometido ser descoberto e retirado antes de chegar aqui.
+minimumReleaseAge: 10080
+
+# Mínimos com correção de segurança para dependências indiretas do Next que a
+# versão dele ainda não puxa sozinha (alertas do pnpm audit de 2026-11-30).
+overrides:
+  browserslist: ^4.28.7
+  source-map-js: ^1.2.2
