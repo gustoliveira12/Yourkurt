@@ -5,6 +5,7 @@ import { RichText } from "@/components/RichText";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { communityHref } from "@/lib/communities";
 import type { CommentHit } from "@/lib/hooks/useSearchFeed";
+import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { profileHref } from "@/lib/profile";
 
 function timeAgo(dateStr: string): string {
@@ -24,6 +25,7 @@ export default function CommentResultCard({ comment }: { comment: CommentHit }) 
   const { author } = comment;
   const authorHref = profileHref(author.username);
   const postAuthorHref = profileHref(comment.post_author_username);
+  const parentAuthorHref = profileHref(comment.reply_to?.username);
   const postHref = `/post/${comment.post_id}`;
 
   return (
@@ -71,7 +73,15 @@ export default function CommentResultCard({ comment }: { comment: CommentHit }) 
         <p className="flex min-h-11 flex-wrap items-center gap-x-1 text-sm text-subtitle">
           <span className="inline-flex min-h-11 items-center gap-1">
             Respondendo a
-            {comment.post_author_team_name ? (
+            {comment.reply_to ? (
+              comment.reply_to.username && parentAuthorHref ? (
+                <Link href={parentAuthorHref} className={`inline-flex min-h-11 items-center font-bold text-foreground-brand hover:underline ${linkFocus}`}>
+                  u/{comment.reply_to.username}
+                </Link>
+              ) : (
+                <span className="font-bold">um comentário apagado</span>
+              )
+            ) : comment.post_author_team_name ? (
               <span className="inline-flex min-h-11 items-center font-bold">{comment.post_author_team_name}</span>
             ) : comment.post_author_username && postAuthorHref ? (
               <Link href={postAuthorHref} className={`inline-flex min-h-11 items-center font-bold text-foreground-brand hover:underline ${linkFocus}`}>
@@ -92,9 +102,11 @@ export default function CommentResultCard({ comment }: { comment: CommentHit }) 
           </Link>
         </p>
 
-        <div>
-          <RichText text={comment.content} className="font-medium" />
-        </div>
+        {!isMediaPlaceholder(comment.content) && (
+          <div>
+            <RichText text={comment.content} className="font-medium" />
+          </div>
+        )}
 
         <div>
           <Link

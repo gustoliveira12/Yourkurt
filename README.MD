@@ -22,6 +22,7 @@ Yourkurt é uma rede social interna inspirada no Orkut, focada em perfis, posts 
 - GIFs da GIPHY (um por post, sem misturar com fotos) e seletor de emojis na caixa de post. O Yourkurt guarda só o id do GIF; a imagem vem da GIPHY. Com "reduzir movimento" ligado, o GIF aparece parado, com o botão "Reproduzir GIF". Precisa da variável `GIPHY_API_KEY`.
 - Página de detalhe do post com comentários de até 2.500 caracteres.
 - Curtidas e contagem de comentários e reposts.
+- Comentários encadeados (respostas a respostas, com recuo de até 3 níveis e "Ver mais" nos ramos longos), com até 4 fotos ou 1 GIF por comentário, curtidas em comentários e filtro de ordem (mais relevantes, mais recentes, mais antigos). Um comentário apagado que tem respostas fica como "[comentário apagado]". Autores recebem avisos de resposta e de curtida no comentário.
 - Aba de respostas no perfil.
 
 **Comunidades**

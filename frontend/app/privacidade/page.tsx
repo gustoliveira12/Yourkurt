@@ -101,7 +101,7 @@ export default function PrivacyPolicyPage() {
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li>Só pessoas com conta no Yourkurt veem perfis, posts e comentários.</li>
             <li>
-              As imagens (foto, capa e imagens dos posts, inclusive de perfis privados) ficam em
+              As imagens (foto, capa e imagens dos posts e dos comentários, inclusive de perfis privados) ficam em
               endereços públicos: quem tiver o link de uma imagem consegue abri-la sem estar
               conectado. Não publique imagens que você não mostraria a qualquer pessoa.
             </li>
@@ -181,6 +181,12 @@ export default function PrivacyPolicyPage() {
             comentários, curtidas, seguidores e notificações. Nos registros de administração, seu
             nome é desvinculado. Cópias de segurança mantidas pelos provedores podem levar alguns
             dias para serem substituídas.
+          </p>
+          <p>
+            Quando você apaga um comentário, ou a conta, e esse comentário tem respostas, ele fica
+            no lugar como &ldquo;[comentário apagado]&rdquo;, sem nome, texto, mídia nem curtidas,
+            para não apagar as respostas de outras pessoas. Comentário sem respostas é removido de
+            vez.
           </p>
         </Section>
 

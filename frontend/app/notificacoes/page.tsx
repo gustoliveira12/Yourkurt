@@ -37,9 +37,20 @@ const NOTIFICATION_TEXT: Record<string, string> = {
   follow_accepted: "aceitou seu pedido para seguir.",
   like: "curtiu seu post.",
   comment: "comentou no seu post.",
+  comment_reply: "respondeu ao seu comentário.",
+  comment_like: "curtiu seu comentário.",
   community_approved: "aprovou sua comunidade.",
   community_rejected: "recusou o pedido da sua comunidade.",
 };
+
+// Comentários levam ao próprio comentário; a página do post abre o caminho até ele.
+function notificationHref(notification: Notification): string | null {
+  if (!notification.post_id) return null;
+  const isComment = notification.type === "comment_reply" || notification.type === "comment_like";
+  return isComment && notification.entity_id
+    ? `/post/${notification.post_id}#comentario-${notification.entity_id}`
+    : `/post/${notification.post_id}`;
+}
 
 function fetchNotifications(userId: string, cursor?: Pick<Notification, "created_at" | "id">) {
   let query = supabase
@@ -219,9 +230,9 @@ export default function NotificationsPage() {
                           <span className="font-bold">{actorName}</span>
                         )}
                         {notification.actor?.is_test_account && <>{" "}<DevBadge /></>}{" "}
-                        {notification.post_id ? (
-                          // Curtida e comentário levam ao post; os de seguir, ao perfil (pelo nome).
-                          <Link href={`/post/${notification.post_id}`} className="hover:underline">
+                        {notificationHref(notification) ? (
+                          // Curtida e comentário levam ao post (ou ao comentário); os de seguir, ao perfil (pelo nome).
+                          <Link href={notificationHref(notification)!} className="hover:underline">
                             {NOTIFICATION_TEXT[notification.type] ?? "enviou uma notificação."}
                           </Link>
                         ) : notification.community ? (
