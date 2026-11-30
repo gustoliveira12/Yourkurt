@@ -7,6 +7,7 @@ Yourkurt é uma rede social interna inspirada no Orkut, focada em perfis, posts 
 **Conta e autenticação**
 - Cadastro com verificação de e-mail e login.
 - Recuperação de senha por e-mail e troca de senha nas configurações.
+- Senhas com pelo menos 8 caracteres, letra maiúscula, minúscula, número e símbolo. Ao criar ou trocar a senha, o site confere se ela já apareceu em vazamentos (Pwned Passwords, enviando só o começo do hash da senha).
 - Exclusão da própria conta.
 
 **Perfis e seguidores**

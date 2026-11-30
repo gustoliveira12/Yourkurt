@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 // Dados do controlador (LGPD, art. 9º, III). Atualize aqui se mudar.
 const CONTROLLER_NAME = "Gustavo Oliveira";
 const CONTROLLER_EMAIL = "gustavo.hmoliveira@proton.me";
-const LAST_UPDATED = "27 de novembro de 2026";
+const LAST_UPDATED = "30 de novembro de 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -160,6 +160,14 @@ export default function PrivacyPolicyPage() {
             as prévias que aparecem ao escolher um GIF na caixa de post quanto os GIFs dentro dos
             posts, são carregadas diretamente dos servidores da GIPHY, que recebem o endereço IP
             de quem está vendo.
+          </p>
+          <p>
+            <strong>Senhas vazadas (Have I Been Pwned):</strong> ao criar ou trocar a senha, o
+            site confere se ela já apareceu em vazamentos de dados de outros sites. A senha não é
+            enviada: o seu navegador calcula um código (hash) a partir dela e manda só os 5
+            primeiros caracteres desse código ao serviço Pwned Passwords, que devolve uma lista de
+            códigos vazados para a comparação ser feita no seu aparelho. O serviço recebe o
+            endereço IP de quem faz a consulta.
           </p>
           <p>
             Os servidores desses serviços podem ficar fora do Brasil. Nesse caso, a transferência
