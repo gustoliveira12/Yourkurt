@@ -2,6 +2,7 @@
 
 import { Avatar } from "@/components/Avatar";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -9,6 +10,7 @@ import RightRail from "@/components/rightrail/RightRail";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import PostCard from "@/components/UserPost";
 import { usePosts } from "@/lib/hooks/usePosts";
+import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import {
   CalendarDotsIcon,
@@ -74,6 +76,7 @@ export default function PublicProfilePage() {
     headerUrl: "",
   });
   const [isTestAccount, setIsTestAccount] = useState(false);
+  const [tags, setTags] = useState<ProfileTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isFollowBusy, setIsFollowBusy] = useState(false);
@@ -122,16 +125,18 @@ export default function PublicProfilePage() {
       } else {
         const loaded = (data?.[0] as PublicProfile | undefined) ?? null;
         setProfile(loaded);
-        // A tag Dev não vem de get_public_profile; lê direto da tabela pelo id.
+        // As tags não vêm de get_public_profile; lê direto da tabela pelo id.
         if (loaded) {
           const { data: flag } = await supabase
             .from("profiles")
-            .select("is_test_account")
+            .select("is_test_account, tags")
             .eq("id", loaded.id)
             .maybeSingle();
           setIsTestAccount(Boolean(flag?.is_test_account));
+          setTags((flag?.tags as ProfileTag[] | null) ?? []);
         } else {
           setIsTestAccount(false);
+          setTags([]);
         }
       }
       setLoading(false);
@@ -231,6 +236,7 @@ export default function PublicProfilePage() {
                     <h1 className="text-2xl font-black text-foreground tracking-tight">
                       {profile.name}
                     </h1>
+                    {hasYourkurtTag(tags) && <YourkurtBadge />}
                     {isTestAccount && <DevBadge />}
                   </div>
                   <p className="text-subtitle">u/{profile.username}</p>

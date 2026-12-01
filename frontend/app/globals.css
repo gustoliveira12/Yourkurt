@@ -39,6 +39,14 @@
 
   --shadow-overflow-light:
     0 0 1px rgba(30, 31, 33, 12%), 0 0 8px rgba(30, 31, 33, 16%);
+
+  /* Selo Yourkurt: degradê da marca (o mesmo do .btn-gradient), com texto
+     branco em pelo menos 5,3:1 em toda a extensão. A borda muda por tema. */
+  --yourkurt-badge-from: #a3561f;
+  --yourkurt-badge-via: #a2473a;
+  --yourkurt-badge-to: #9b3a96;
+  --yourkurt-badge-fg: #ffffff;
+  --yourkurt-badge-border: var(--brand-700);
 }
 
 @theme inline {
@@ -66,6 +74,11 @@
   --color-dev-badge-bg: var(--dev-badge-bg);
   --color-dev-badge-fg: var(--dev-badge-fg);
   --color-dev-badge-border: var(--dev-badge-border);
+  --color-yourkurt-badge-from: var(--yourkurt-badge-from);
+  --color-yourkurt-badge-via: var(--yourkurt-badge-via);
+  --color-yourkurt-badge-to: var(--yourkurt-badge-to);
+  --color-yourkurt-badge-fg: var(--yourkurt-badge-fg);
+  --color-yourkurt-badge-border: var(--yourkurt-badge-border);
   --radius-card: var(--card-radius);
   --radius-control: var(--control-radius);
   --shadow-card: var(--card-shadow);
@@ -125,6 +138,7 @@
   --dev-badge-bg: #083344;
   --dev-badge-fg: #a5f3fc;
   --dev-badge-border: #22d3ee;
+    --yourkurt-badge-border: var(--brand-400);
     --background: var(--neutral-1000);
     --background-raised: var(--neutral-1100);
     --background-brand: var(--brand-400);
@@ -167,12 +181,14 @@
   --dev-badge-bg: #cffafe;
   --dev-badge-fg: #155e75;
   --dev-badge-border: #0e7490;
+  --yourkurt-badge-border: var(--brand-700);
 }
 
 :root[data-theme="dark"] {
   --dev-badge-bg: #083344;
   --dev-badge-fg: #a5f3fc;
   --dev-badge-border: #22d3ee;
+  --yourkurt-badge-border: var(--brand-400);
   --background: var(--neutral-1000);
   --background-raised: var(--neutral-1100);
   --background-brand: var(--brand-400);

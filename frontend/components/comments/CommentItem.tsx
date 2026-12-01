@@ -11,12 +11,14 @@ import CommentThread, {
 } from "@/components/comments/CommentThread";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import GifMedia from "@/components/GifMedia";
 import { ProfileLink } from "@/components/ProfileLink";
 import { RichText } from "@/components/RichText";
 import { MAX_VISUAL_DEPTH, type CommentNode } from "@/lib/comments";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { profileHref } from "@/lib/profile";
+import { hasYourkurtTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
@@ -167,6 +169,7 @@ export default function CommentItem({ node, level, replyTo, withChildren }: Comm
               {name}
             </ProfileLink>
             {badge && <CommunityBadge kind={badge} />}
+            {hasYourkurtTag(node.author_tags) && <YourkurtBadge />}
             {node.author_is_test && <DevBadge />}
             <span className="break-all text-subtitle">u/{username}</span>
             <span className="text-subtitle">·</span>

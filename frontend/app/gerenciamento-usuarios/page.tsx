@@ -1,13 +1,16 @@
 "use client";
 
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
+import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import {
+  CheckIcon,
   MagnifyingGlassIcon,
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
@@ -23,10 +26,42 @@ type ManagedUser = {
   is_super_admin: boolean;
   created_at: string;
   is_test_account: boolean;
+  tags: ProfileTag[] | null;
 };
 
 type RoleFilter = "all" | "user" | "admin" | "super_admin";
 type SortBy = "created_desc" | "created_asc" | "name_asc" | "role_desc";
+
+// Botão de alternância de uma tag. O estado vai em aria-pressed e, na tela,
+// também no ícone de marcado e no contorno (não só na cor).
+function TagToggle({
+  label,
+  pressed,
+  disabled,
+  onToggle,
+}: {
+  label: string;
+  pressed: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50 ${
+        pressed
+          ? "border-foreground-brand bg-background-raised text-foreground"
+          : "border-border-base text-subtitle hover:bg-background"
+      }`}
+    >
+      {pressed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
+      {label}
+    </button>
+  );
+}
 
 
 
@@ -210,6 +245,53 @@ export default function SuperAdminPage() {
     setBusyUserId(null);
   }
 
+  // Liga ou desliga a tag Yourkurt (conta oficial). Quem decide é o banco:
+  // set_user_tag recusa quem não é super admin.
+  async function toggleYourkurtTag(user: ManagedUser) {
+    if (!profile?.isSuperAdmin || busyUserId) return;
+
+    const next = !hasYourkurtTag(user.tags);
+    const label = user.name ?? user.username ?? "esta conta";
+    const confirmed = window.confirm(
+      next
+        ? `Dar a tag "Yourkurt" a ${label}? Ela aparecerá ao lado do nome como conta oficial.`
+        : `Tirar a tag "Yourkurt" de ${label}? O selo de conta oficial será removido.`,
+    );
+    if (!confirmed) return;
+
+    setBusyUserId(user.id);
+    setStatusMessage("");
+
+    const supabase = createClient();
+    const { error } = await supabase.rpc("set_user_tag", {
+      p_user_id: user.id,
+      p_tag: "yourkurt",
+      p_enabled: next,
+    });
+
+    if (error) {
+      setStatusMessage(
+        error.message === "not_super_admin"
+          ? "Só o super admin pode dar tags."
+          : error.message === "user_not_found"
+            ? "Usuário não encontrado."
+            : error.message || "Erro ao atualizar a tag.",
+      );
+      setBusyUserId(null);
+      return;
+    }
+
+    setUsers((prev) =>
+      prev.map((item) => {
+        if (item.id !== user.id) return item;
+        const others = (item.tags ?? []).filter((tag) => tag !== "yourkurt");
+        return { ...item, tags: next ? [...others, "yourkurt"] : others };
+      }),
+    );
+    setStatusMessage(next ? "Tag Yourkurt adicionada." : "Tag Yourkurt removida.");
+    setBusyUserId(null);
+  }
+
   if (loadingProfile) {
     return <div className="p-8 text-subtitle">Carregando...</div>;
   }
@@ -359,13 +441,14 @@ export default function SuperAdminPage() {
               ) : visibleUsers.length === 0 ? (
                 <div className="p-4 text-sm text-subtitle">Nenhum usuário corresponde aos filtros atuais.</div>
               ) : (
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-background">
                     <tr className="text-left text-subtitle">
                       <th className="px-4 py-3 font-bold">Usuário</th>
                       <th className="px-4 py-3 font-bold">Email</th>
                       <th className="px-4 py-3 font-bold">Admin</th>
                       <th className="px-4 py-3 font-bold">Super Admin</th>
+                      <th className="px-4 py-3 font-bold">Tags</th>
                       <th className="px-4 py-3 font-bold">Ações</th>
                     </tr>
                   </thead>
@@ -379,6 +462,7 @@ export default function SuperAdminPage() {
                             <div className="flex flex-col">
                               <span className="flex flex-wrap items-center gap-2">
                                 <span className="font-semibold text-foreground">{user.name ?? "Sem nome"}</span>
+                                {hasYourkurtTag(user.tags) && <YourkurtBadge />}
                                 {user.is_test_account && <DevBadge />}
                               </span>
                               <span className="text-subtitle">u/{user.username ?? "usuario"}</span>
@@ -406,6 +490,27 @@ export default function SuperAdminPage() {
                             )}
                           </td>
                           <td className="px-4 py-3">
+                            {/* Tags fixas: cada botão liga e desliga uma, com confirmação. */}
+                            <div
+                              role="group"
+                              aria-label={`Tags de ${user.name ?? user.username ?? "usuário"}`}
+                              className="flex flex-wrap gap-2"
+                            >
+                              <TagToggle
+                                label="Dev"
+                                pressed={user.is_test_account}
+                                disabled={isBusy}
+                                onToggle={() => void toggleTestAccount(user)}
+                              />
+                              <TagToggle
+                                label="Yourkurt"
+                                pressed={hasYourkurtTag(user.tags)}
+                                disabled={isBusy}
+                                onToggle={() => void toggleYourkurtTag(user)}
+                              />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
@@ -430,14 +535,6 @@ export default function SuperAdminPage() {
                                 className="rounded-md border border-border-base px-2 py-1 text-xs font-semibold text-foreground hover:bg-background disabled:opacity-50"
                               >
                                 Tornar Super Admin
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void toggleTestAccount(user)}
-                                className="rounded-md border border-border-base px-2 py-1 text-xs font-semibold text-foreground hover:bg-background disabled:opacity-50"
-                              >
-                                {user.is_test_account ? "Desmarcar conta de teste" : "Marcar como conta de teste"}
                               </button>
                             </div>
                           </td>

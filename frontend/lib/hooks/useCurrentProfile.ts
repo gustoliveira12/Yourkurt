@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 
@@ -12,6 +13,7 @@ export type CurrentProfile = {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isTestAccount: boolean;
+  tags: ProfileTag[];
 };
 
 const supabase = createClient();
@@ -43,7 +45,7 @@ export function useCurrentProfile() {
 
       const { data, error: profileError } = await supabase
         .from("profiles")
-        .select("id, name, username, avatar_url, header_url, is_test_account")
+        .select("id, name, username, avatar_url, header_url, is_test_account, tags")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -82,6 +84,7 @@ export function useCurrentProfile() {
         isAdmin,
         isSuperAdmin,
         isTestAccount: Boolean(data?.is_test_account),
+        tags: (data?.tags as ProfileTag[] | null) ?? [],
       });
 
       setLoading(false);
