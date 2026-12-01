@@ -2,8 +2,10 @@
 
 import { Avatar } from "@/components/Avatar";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import { communityHref } from "@/lib/communities";
 import { profileHref } from "@/lib/profile";
+import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,7 @@ type ProfileHit = {
   username: string;
   avatar_url: string | null;
   is_test_account: boolean;
+  tags: ProfileTag[] | null;
 };
 type CommunityHit = { id: string; name: string; slug: string };
 
@@ -152,6 +155,7 @@ export default function SearchBox({ autoFocus = false, defaultValue = "", preser
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate font-bold text-foreground">{opt.profile.name}</span>
+                {hasYourkurtTag(opt.profile.tags) && <YourkurtBadge />}
                 {opt.profile.is_test_account && <DevBadge />}
               </span>
               <span className="block truncate text-xs text-subtitle">u/{opt.profile.username}</span>

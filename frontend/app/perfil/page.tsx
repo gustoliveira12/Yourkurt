@@ -14,6 +14,7 @@ import { type PostMedia, usePosts } from "@/lib/hooks/usePosts";
 import { useUserReplies } from "@/lib/hooks/useUserReplies";
 import { createClient } from "@/lib/supabase/client";
 import { removeUserFiles } from "@/lib/storage";
+import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import {
   CameraIcon,
   CalendarDotsIcon,
@@ -23,6 +24,7 @@ import {
 } from "@phosphor-icons/react";
 import Image from "next/image";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import Link from "next/link";
 import { type ChangeEvent, useEffect, useState } from "react";
 
@@ -39,6 +41,7 @@ type ProfileState = {
   avatarUrl: string;
   headerUrl: string;
   isTestAccount: boolean;
+  tags: ProfileTag[];
 };
 
 type FollowStats = {
@@ -61,6 +64,7 @@ const INITIAL_PROFILE: ProfileState = {
   avatarUrl: "",
   headerUrl: "",
   isTestAccount: false,
+  tags: [],
 };
 
 const INITIAL_FOLLOW_STATS: FollowStats = {
@@ -131,7 +135,7 @@ export default function ProfilePage() {
           .eq("following_id", authUser.id)
           .eq("status", "accepted"),
         // A tag Dev não vem de get_my_profile; a coluna é legível direto.
-        supabase.from("profiles").select("is_test_account").eq("id", authUser.id).maybeSingle(),
+        supabase.from("profiles").select("is_test_account, tags").eq("id", authUser.id).maybeSingle(),
       ]);
       const { error } = profileResult;
       const data = profileResult.data?.[0];
@@ -164,6 +168,7 @@ export default function ProfilePage() {
         avatarUrl: data?.avatar_url ?? "",
         headerUrl: data?.header_url ?? "",
         isTestAccount: Boolean(flagResult.data?.is_test_account),
+        tags: (flagResult.data?.tags as ProfileTag[] | null) ?? [],
       });
 
       if (followingResult.error || followersResult.error) {
@@ -552,6 +557,7 @@ export default function ProfilePage() {
                       <h1 className="text-2xl font-black text-foreground tracking-tight">
                         {profile.name || "Usuário"}
                       </h1>
+                      {hasYourkurtTag(profile.tags) && <YourkurtBadge />}
                       {profile.isTestAccount && <DevBadge />}
                     </div>
                     <p className="text-subtitle">u/{profile.username || "usuario"}</p>

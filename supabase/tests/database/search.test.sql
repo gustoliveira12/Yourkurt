@@ -126,7 +126,7 @@ select is((select count(*) from public.search_profiles('"')), 0::bigint,
 select is((select array_agg(c order by c) from (
     select unnest(proargnames[array_length(proargtypes::oid[], 1) + 1:]) c
     from pg_proc where oid = 'public.search_profiles(text, int, text)'::regprocedure) x),
-  array['avatar_url', 'id', 'is_test_account', 'name', 'username'],
+  array['avatar_url', 'id', 'is_test_account', 'name', 'tags', 'username'],
   'search_profiles: só devolve colunas públicas');
 reset role;
 

@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MAX_CONTENT_LENGTH } from "@/lib/constants";
 import { fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
 import type { Post, PostMedia } from "@/lib/hooks/usePosts";
+import type { ProfileTag } from "@/lib/profileTags";
 
 type CreatePostboxProps = {
   avatarUrl: string | null;
@@ -20,6 +21,7 @@ type CreatePostboxProps = {
     username: string;
     avatar_url: string | null;
     is_test_account?: boolean;
+    tags?: ProfileTag[];
   } | null;
   onPostCreated: (post: Post) => void;
   /** Quando presente, o post é publicado nessa comunidade (sempre como a própria pessoa). */
@@ -281,9 +283,10 @@ export default function CreatePostbox({
         name: selectedIdentity.name,
         username: selectedIdentity.username,
         avatar_url: selectedIdentity.avatar_url,
-        // Só a conta de teste do próprio usuário; página de time não tem etiqueta.
+        // Só as tags do próprio usuário; página de time não tem etiqueta.
         is_test_account:
           selectedIdentity.type === "profile" ? Boolean(profile?.is_test_account) : false,
+        tags: selectedIdentity.type === "profile" ? (profile?.tags ?? []) : [],
       },
     });
 

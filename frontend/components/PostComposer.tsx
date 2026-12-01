@@ -34,6 +34,7 @@ export default function RightNavbar({ onPostCreated, className = "flex", communi
             username: profile.username,
             avatar_url: profile.avatarUrl,
             is_test_account: profile.isTestAccount,
+            tags: profile.tags,
           }}
           onPostCreated={handlePostCreated}
           community={community}

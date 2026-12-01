@@ -22,8 +22,10 @@ import { type Post, type PostMedia } from "@/lib/hooks/usePosts";
 import { createClient } from "@/lib/supabase/client";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import { communityHref, fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
 import { profileHref } from "@/lib/profile";
+import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { ArrowLeftIcon, CalendarDotsIcon, ChatCircleIcon } from "@phosphor-icons/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
@@ -72,12 +74,14 @@ type RawPostDetail = {
         username: string;
         avatar_url: string | null;
         is_test_account?: boolean;
+        tags?: ProfileTag[];
       }
     | Array<{
         name: string;
         username: string;
         avatar_url: string | null;
         is_test_account?: boolean;
+        tags?: ProfileTag[];
       }>
     | null;
 };
@@ -225,7 +229,7 @@ export default function PostDetailPage() {
       const { data, error } = await supabase
         .from("posts")
         .select(
-          "id, user_id, author_team_page_id, community_id, content, created_at, likes_count, media:post_media(*), community:communities(name, slug), profiles(name, username, avatar_url, is_test_account)",
+          "id, user_id, author_team_page_id, community_id, content, created_at, likes_count, media:post_media(*), community:communities(name, slug), profiles(name, username, avatar_url, is_test_account, tags)",
         )
         .eq("id", postId)
         .maybeSingle();
@@ -371,6 +375,7 @@ community_id: rawPost.community_id ?? null,
                         </ProfileLink>
                       </h2>
                       {badgeFor(post.user_id) && <CommunityBadge kind={badgeFor(post.user_id)!} />}
+                      {hasYourkurtTag(post.profiles?.tags) && <YourkurtBadge />}
                       {post.profiles?.is_test_account && <DevBadge />}
                       <span className="text-subtitle">u/{post.profiles?.username ?? "usuario"}</span>
                       {post.community && (

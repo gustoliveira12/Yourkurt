@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
+import type { ProfileTag } from "@/lib/profileTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const supabase = createClient();
@@ -11,6 +12,7 @@ export type PostAuthor = {
   username: string;
   avatar_url: string | null;
   is_test_account?: boolean;
+  tags?: ProfileTag[];
 };
 
 export type PostMedia = {
@@ -62,6 +64,7 @@ type RawProfile = {
   username: string;
   avatar_url: string | null;
   is_test_account?: boolean;
+  tags?: ProfileTag[];
 };
 
 type RawTeamPage = {
@@ -93,7 +96,7 @@ export async function mapPosts(rawPosts: RawPost[]): Promise<Post[]> {
   if (uniqueUserIds.length > 0) {
     const { data: profilesData } = await supabase
       .from("profiles")
-      .select<string, RawProfile>("id, name, username, avatar_url, is_test_account")
+      .select<string, RawProfile>("id, name, username, avatar_url, is_test_account, tags")
       .in("id", uniqueUserIds);
 
     if (profilesData) {
@@ -105,6 +108,7 @@ export async function mapPosts(rawPosts: RawPost[]): Promise<Post[]> {
             username: profile.username,
             avatar_url: profile.avatar_url,
             is_test_account: profile.is_test_account,
+            tags: profile.tags ?? [],
           },
         ]),
       );

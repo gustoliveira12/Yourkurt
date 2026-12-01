@@ -2,6 +2,7 @@
 
 import { Avatar } from "@/components/Avatar";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -10,6 +11,7 @@ import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import { type FollowListKind, type FollowPerson, useFollowList } from "@/lib/hooks/useFriends";
 import { profileHref } from "@/lib/profile";
+import { hasYourkurtTag } from "@/lib/profileTags";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -45,6 +47,7 @@ function PersonRow({ person, kind }: { person: FollowPerson; kind: FollowListKin
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-bold text-foreground">{person.name}</span>
+          {hasYourkurtTag(person.tags) && <YourkurtBadge />}
           {person.is_test_account && <DevBadge />}
         </span>
         <span className="truncate text-sm text-subtitle">u/{person.username}</span>

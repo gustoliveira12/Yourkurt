@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
 import { mapPosts, POST_SELECT, type Post, type RawPost } from "@/lib/hooks/usePosts";
+import type { ProfileTag } from "@/lib/profileTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const supabase = createClient();
@@ -25,6 +26,7 @@ export type CommentHit = {
     username: string;
     avatar_url: string | null;
     is_test_account: boolean;
+    tags: ProfileTag[];
   };
   // Quando é resposta: autor do comentário-pai, ou null se o pai foi apagado.
   reply_to: { username: string | null } | null;
@@ -42,7 +44,7 @@ export type SearchItem =
 type FeedRow = { kind: "post" | "comment"; id: string; post_id: string; created_at: string };
 
 type One<T> = T | T[] | null;
-type RawAuthor = { name: string; username: string; avatar_url: string | null; is_test_account?: boolean | null };
+type RawAuthor = { name: string; username: string; avatar_url: string | null; is_test_account?: boolean | null; tags?: ProfileTag[] | null };
 type RawComment = {
   id: string;
   post_id: string;
@@ -85,7 +87,7 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
       ? supabase
           .from("comments")
           .select<string, RawComment>(
-            "id, post_id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, username, avatar_url, is_test_account), post:posts!comments_post_id_fkey(id, community_id, author_team_page_id, team_page:team_pages(name), profiles(username), community:communities(name, slug))",
+            "id, post_id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, username, avatar_url, is_test_account, tags), post:posts!comments_post_id_fkey(id, community_id, author_team_page_id, team_page:team_pages(name), profiles(username), community:communities(name, slug))",
           )
           .in("id", commentIds)
           // Marcador de comentário apagado não é resultado.
@@ -146,6 +148,7 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
         username: author.username,
         avatar_url: author.avatar_url,
         is_test_account: Boolean(author.is_test_account),
+        tags: author.tags ?? [],
       },
       reply_to: c.parent_id ? { username: parentAuthors.get(c.parent_id) ?? null } : null,
       // Em post de equipe o autor é a equipe: o membro que escreveu não aparece.

@@ -150,7 +150,7 @@ export function usePostComments(postId: string) {
             return hasReplies
               ? [{ ...item, deleted: true, user_id: null, content: "", likes_count: 0,
                    liked_by_me: false, author_name: null, author_username: null,
-                   author_avatar_url: null, author_is_test: null, media: [] }]
+                   author_avatar_url: null, author_is_test: null, author_tags: null, media: [] }]
               : [];
           }
           if (item.id === row?.parent_id) {

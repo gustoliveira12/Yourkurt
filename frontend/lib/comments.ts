@@ -1,6 +1,8 @@
 // Árvore de comentários de um post: tipos, ordenação e caminho até um comentário.
 // Sem estado de tela; o hook usePostComments e os componentes usam estas funções.
 
+import type { ProfileTag } from "@/lib/profileTags";
+
 export type CommentSort = "relevant" | "recent" | "oldest";
 
 // Nível máximo com recuo; o que passa disso fica no 3º nível, com "respondendo a u/fulano".
@@ -16,7 +18,7 @@ export type CommentMediaItem = {
   height: number | null;
 };
 
-/** Uma linha de get_post_comments (RPC da migration 20261201120100). */
+/** Uma linha de get_post_comments (RPC recriada em 20261201130000, com as tags). */
 export type CommentRow = {
   id: string;
   parent_id: string | null;
@@ -32,6 +34,8 @@ export type CommentRow = {
   author_username: string | null;
   author_avatar_url: string | null;
   author_is_test: boolean | null;
+  /** Nulo no marcador de comentário apagado. */
+  author_tags: ProfileTag[] | null;
   media: CommentMediaItem[];
 };
 

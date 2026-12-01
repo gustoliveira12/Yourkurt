@@ -11,9 +11,11 @@ import { RichText } from "@/components/RichText";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { DevBadge } from "@/components/DevBadge";
+import { YourkurtBadge } from "@/components/YourkurtBadge";
 import { communityHref } from "@/lib/communities";
 import type { Post } from "@/lib/hooks/usePosts";
 import { profileHref } from "@/lib/profile";
+import { hasYourkurtTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
@@ -100,6 +102,7 @@ export default function PostCard({
                   )}
                 </h2>
                 {post.author_badge && <CommunityBadge kind={post.author_badge} />}
+                {hasYourkurtTag(author?.tags) && <YourkurtBadge />}
                 {author?.is_test_account && <DevBadge />}
               </div>
               <div className="flex gap-4 text-subtitle flex-wrap">
