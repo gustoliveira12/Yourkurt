@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import type { PostMedia } from "@/lib/hooks/usePosts";
+import type { PostMedia } from "@/lib/posts";
 import { useCallback, useEffect, useState } from "react";
 
 export type ReplyAuthor = {

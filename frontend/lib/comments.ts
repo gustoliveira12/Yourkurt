@@ -33,7 +33,6 @@ export type CommentRow = {
   author_name: string | null;
   author_username: string | null;
   author_avatar_url: string | null;
-  author_is_test: boolean | null;
   /** Nulo no marcador de comentário apagado. */
   author_tags: ProfileTag[] | null;
   media: CommentMediaItem[];

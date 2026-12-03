@@ -262,16 +262,17 @@ set local role authenticated;
 select ok(
   (select deleted and content = '' and user_id is null and author_name is null
           and author_username is null and author_avatar_url is null
-          and author_is_test is null and media = '[]'::jsonb
+          and author_is_test is null and author_tags is null and media = '[]'::jsonb
    from public.get_post_comments('88888888-0000-0000-0000-000000000001')
    where id = '77777777-0000-0000-0000-0000000000d0'),
   'get_post_comments devolve o marcador com deleted, texto vazio e autor nulo'
 );
 select ok(
-  (select author_name = 'Ana' and author_username = 'ana_cml' and author_is_test = false
+  (select author_name = 'Ana' and author_username = 'ana_cml' and author_tags = '{}'::public.profile_tag[]
+          and author_is_test = false
    from public.get_post_comments('88888888-0000-0000-0000-000000000001')
    where id = '77777777-0000-0000-0000-0000000000a1'),
-  'o autor vem com nome, username e a marca de teste'
+  'o autor vem com nome, username e as tags (e author_is_test até a parte 3)'
 );
 select ok(
   (select bool_and(liked_by_me) filter (where id = '77777777-0000-0000-0000-0000000000a4')

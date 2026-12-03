@@ -173,7 +173,6 @@ export default function CommentComposer({
       author_name: profile.name,
       author_username: profile.username,
       author_avatar_url: profile.avatarUrl,
-      author_is_test: profile.isTestAccount,
       author_tags: profile.tags,
       media,
     });

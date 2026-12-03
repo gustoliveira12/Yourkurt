@@ -1,13 +1,12 @@
 "use client";
 
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
+import { hasDevTag, hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import {
   CheckIcon,
@@ -25,7 +24,6 @@ type ManagedUser = {
   is_admin: boolean;
   is_super_admin: boolean;
   created_at: string;
-  is_test_account: boolean;
   tags: ProfileTag[] | null;
 };
 
@@ -204,58 +202,21 @@ export default function SuperAdminPage() {
     setBusyUserId(null);
   }
 
-  // Marca ou desmarca a conta de teste (tag "Dev"). Só o super admin pode.
-  async function toggleTestAccount(user: ManagedUser) {
-    if (!profile?.isSuperAdmin || busyUserId) return;
-
-    const next = !user.is_test_account;
-    const label = user.name ?? user.username ?? "esta conta";
-    const confirmed = window.confirm(
-      next
-        ? `Marcar ${label} como conta de teste? A tag "Dev" aparecerá ao lado do nome.`
-        : `Desmarcar ${label} como conta de teste? A tag "Dev" será removida.`,
-    );
-    if (!confirmed) return;
-
-    setBusyUserId(user.id);
-    setStatusMessage("");
-
-    const supabase = createClient();
-    const { error } = await supabase.rpc("set_user_test_account", {
-      p_user_id: user.id,
-      p_is_test: next,
-    });
-
-    if (error) {
-      setStatusMessage(
-        error.message === "not_super_admin"
-          ? "Só o super admin pode marcar contas de teste."
-          : error.message === "user_not_found"
-            ? "Usuário não encontrado."
-            : error.message || "Erro ao atualizar a conta de teste.",
-      );
-      setBusyUserId(null);
-      return;
-    }
-
-    setUsers((prev) =>
-      prev.map((item) => (item.id === user.id ? { ...item, is_test_account: next } : item)),
-    );
-    setStatusMessage(next ? "Conta marcada como conta de teste." : "Conta desmarcada como conta de teste.");
-    setBusyUserId(null);
-  }
-
-  // Liga ou desliga a tag Yourkurt (conta oficial). Quem decide é o banco:
+  // Liga ou desliga uma tag (Dev ou Yourkurt). Quem decide é o banco:
   // set_user_tag recusa quem não é super admin.
-  async function toggleYourkurtTag(user: ManagedUser) {
+  async function toggleTag(user: ManagedUser, tag: ProfileTag) {
     if (!profile?.isSuperAdmin || busyUserId) return;
 
-    const next = !hasYourkurtTag(user.tags);
+    const next = !(user.tags ?? []).includes(tag);
     const label = user.name ?? user.username ?? "esta conta";
     const confirmed = window.confirm(
-      next
-        ? `Dar a tag "Yourkurt" a ${label}? Ela aparecerá ao lado do nome como conta oficial.`
-        : `Tirar a tag "Yourkurt" de ${label}? O selo de conta oficial será removido.`,
+      tag === "dev"
+        ? next
+          ? `Marcar ${label} como conta de teste? A tag "Dev" aparecerá ao lado do nome.`
+          : `Desmarcar ${label} como conta de teste? A tag "Dev" será removida.`
+        : next
+          ? `Dar a tag "Yourkurt" a ${label}? Ela aparecerá ao lado do nome como conta oficial.`
+          : `Tirar a tag "Yourkurt" de ${label}? O selo de conta oficial será removido.`,
     );
     if (!confirmed) return;
 
@@ -265,7 +226,7 @@ export default function SuperAdminPage() {
     const supabase = createClient();
     const { error } = await supabase.rpc("set_user_tag", {
       p_user_id: user.id,
-      p_tag: "yourkurt",
+      p_tag: tag,
       p_enabled: next,
     });
 
@@ -284,11 +245,11 @@ export default function SuperAdminPage() {
     setUsers((prev) =>
       prev.map((item) => {
         if (item.id !== user.id) return item;
-        const others = (item.tags ?? []).filter((tag) => tag !== "yourkurt");
-        return { ...item, tags: next ? [...others, "yourkurt"] : others };
+        const others = (item.tags ?? []).filter((current) => current !== tag);
+        return { ...item, tags: next ? [...others, tag] : others };
       }),
     );
-    setStatusMessage(next ? "Tag Yourkurt adicionada." : "Tag Yourkurt removida.");
+    setStatusMessage(`Tag ${tag === "dev" ? "Dev" : "Yourkurt"} ${next ? "adicionada" : "removida"}.`);
     setBusyUserId(null);
   }
 
@@ -462,8 +423,7 @@ export default function SuperAdminPage() {
                             <div className="flex flex-col">
                               <span className="flex flex-wrap items-center gap-2">
                                 <span className="font-semibold text-foreground">{user.name ?? "Sem nome"}</span>
-                                {hasYourkurtTag(user.tags) && <YourkurtBadge />}
-                                {user.is_test_account && <DevBadge />}
+                                <ProfileTagBadges tags={user.tags} />
                               </span>
                               <span className="text-subtitle">u/{user.username ?? "usuario"}</span>
                             </div>
@@ -498,15 +458,15 @@ export default function SuperAdminPage() {
                             >
                               <TagToggle
                                 label="Dev"
-                                pressed={user.is_test_account}
+                                pressed={hasDevTag(user.tags)}
                                 disabled={isBusy}
-                                onToggle={() => void toggleTestAccount(user)}
+                                onToggle={() => void toggleTag(user, "dev")}
                               />
                               <TagToggle
                                 label="Yourkurt"
                                 pressed={hasYourkurtTag(user.tags)}
                                 disabled={isBusy}
-                                onToggle={() => void toggleYourkurtTag(user)}
+                                onToggle={() => void toggleTag(user, "yourkurt")}
                               />
                             </div>
                           </td>

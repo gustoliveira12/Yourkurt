@@ -1,6 +1,12 @@
 "use client";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
-import { usePosts } from "@/lib/hooks/usePosts";
+import { useFeed } from "@/lib/hooks/useFeed";
+import { POST_CREATED_EVENT, type Post } from "@/lib/posts";
+import LoadMoreButton from "@/components/feed/LoadMoreButton";
+import FeedTabs, { type FeedTab } from "@/components/feed/FeedTabs";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect } from "react";
 import PageAside from "@/components/navigation/NavBar";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import PostCard from "@/components/UserPost";
@@ -10,9 +16,40 @@ import MobileHeader from "@/components/navigation/MobileHeader";
 import RightRail from "@/components/rightrail/RightRail";
 import SearchBox from "@/components/rightrail/SearchBox";
 
+const EMPTY_TEXT: Record<FeedTab, string> = {
+  main: "Ainda não há posts nas comunidades.",
+  communities: "Você ainda não entrou em nenhuma comunidade.",
+  following: "Quem você segue ainda não postou nada.",
+};
+
+function tabFromParam(value: string | null): FeedTab {
+  return value === "comunidades" ? "communities" : value === "seguindo" ? "following" : "main";
+}
+
 export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+function HomeContent() {
+  const tab = tabFromParam(useSearchParams().get("aba"));
   const { profile } = useCurrentProfile();
-  const { posts, loading, error, addPost, deletePost, deletingPostId } = usePosts();
+  const { posts, loading, loadingMore, error, loadMoreFailed, hasMore, loadMore, prependPost, deletePost, deletingPostId } =
+    useFeed({ kind: tab });
+
+  // Post criado pelo botão flutuante do celular: entra no topo da aba aberta, seja de perfil ou de comunidade.
+  useEffect(() => {
+    function onCreated(event: Event) {
+      const post = (event as CustomEvent<Post>).detail;
+      if (!post) return;
+      prependPost(post);
+    }
+    window.addEventListener(POST_CREATED_EVENT, onCreated);
+    return () => window.removeEventListener(POST_CREATED_EVENT, onCreated);
+  }, [prependPost]);
 
   return (
     <div className="w-dvw min-h-dvh overflow-hidden relative flex h-screen items-center justify-center bg-background font-sans gap-2">
@@ -35,15 +72,26 @@ export default function Home() {
               <SearchBox />
             </div>
             {/* No celular a caixa sai do feed: quem posta usa o botão flutuante. */}
-            <RightNavbar onPostCreated={addPost} className="hidden sm:flex px-2 md:px-0" fullWidth />
+            <RightNavbar onPostCreated={prependPost} className="hidden sm:flex px-2 md:px-0" fullWidth />
+            <FeedTabs active={tab} />
             {loading && (
               <p className="text-center text-foreground-muted py-8">Carregando posts...</p>
             )}
             {error && (
               <p className="text-center text-red-600 py-2 text-sm">{error}</p>
             )}
-            {!loading && posts.length === 0 && (
-              <p className="text-center text-foreground-muted py-8">Nenhum post ainda. Seja o primeiro!</p>
+            {!loading && !error && posts.length === 0 && (
+              <div className="flex flex-col items-center gap-3 py-8 text-center text-foreground-muted">
+                <p>{EMPTY_TEXT[tab]}</p>
+                {tab !== "following" && (
+                  <Link
+                    href="/communities"
+                    className="inline-flex min-h-11 items-center font-bold text-foreground-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-brand"
+                  >
+                    Explorar comunidades
+                  </Link>
+                )}
+              </div>
             )}
             {posts.map((post) => (
               <PostCard
@@ -58,6 +106,7 @@ export default function Home() {
                 detailHref={`/post/${post.id}`}
               />
             ))}
+            <LoadMoreButton key={tab} onClick={() => void loadMore()} loading={loadingMore} failed={loadMoreFailed} hasMore={hasMore && !loading} />
           </div>
         </div>
         <RightRail />

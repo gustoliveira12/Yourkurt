@@ -2,8 +2,7 @@
 
 import { Avatar } from "@/components/Avatar";
 import { CommunityCard } from "@/components/communities/CommunityCard";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -18,7 +17,7 @@ import type { Community } from "@/lib/communities";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import { useSearchFeed } from "@/lib/hooks/useSearchFeed";
 import { profileHref } from "@/lib/profile";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
+import { type ProfileTag } from "@/lib/profileTags";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowLeftIcon, FunnelSimpleIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -55,7 +54,6 @@ type ProfileHit = {
   name: string;
   username: string;
   avatar_url: string | null;
-  is_test_account: boolean;
   tags: ProfileTag[] | null;
 };
 
@@ -181,8 +179,7 @@ function PeopleResults({ query, people }: { query: string; people: SearchFilters
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate font-bold text-foreground">{p.name}</span>
-                {hasYourkurtTag(p.tags) && <YourkurtBadge />}
-                {p.is_test_account && <DevBadge />}
+                <ProfileTagBadges tags={p.tags} />
               </span>
               <span className="block truncate text-sm text-subtitle">u/{p.username}</span>
             </span>

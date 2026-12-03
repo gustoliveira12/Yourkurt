@@ -10,11 +10,13 @@ import PostCard from "@/components/UserPost";
 import { RichText } from "@/components/RichText";
 import GifMedia from "@/components/GifMedia";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
-import { type PostMedia, usePosts } from "@/lib/hooks/usePosts";
+import { useFeed } from "@/lib/hooks/useFeed";
+import { POST_CREATED_EVENT, type Post, type PostMedia } from "@/lib/posts";
+import LoadMoreButton from "@/components/feed/LoadMoreButton";
 import { useUserReplies } from "@/lib/hooks/useUserReplies";
 import { createClient } from "@/lib/supabase/client";
 import { removeUserFiles } from "@/lib/storage";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
+import { type ProfileTag } from "@/lib/profileTags";
 import {
   CameraIcon,
   CalendarDotsIcon,
@@ -23,8 +25,7 @@ import {
   PencilSimpleLineIcon,
 } from "@phosphor-icons/react";
 import Image from "next/image";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import Link from "next/link";
 import { type ChangeEvent, useEffect, useState } from "react";
 
@@ -40,7 +41,6 @@ type ProfileState = {
   birthday: string;
   avatarUrl: string;
   headerUrl: string;
-  isTestAccount: boolean;
   tags: ProfileTag[];
 };
 
@@ -63,7 +63,6 @@ const INITIAL_PROFILE: ProfileState = {
   birthday: "",
   avatarUrl: "",
   headerUrl: "",
-  isTestAccount: false,
   tags: [],
 };
 
@@ -90,10 +89,27 @@ export default function ProfilePage() {
   const {
     posts,
     loading: postsLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
     error: postsError,
+    loadMoreFailed,
+    prependPost,
     deletePost,
     deletingPostId,
-  } = usePosts({ authorId: profile.id || null }); // null enquanto o perfil carrega: não busca nada
+  } = useFeed({ kind: "profile", userId: profile.id || null }); // null enquanto o perfil carrega: não busca nada
+
+  // Post criado pelo botão flutuante do celular: entra no topo se for do próprio perfil.
+  useEffect(() => {
+    if (!profile.id) return;
+    function onCreated(event: Event) {
+      const post = (event as CustomEvent<Post>).detail;
+      if (!post || post.user_id !== profile.id) return;
+      prependPost(post);
+    }
+    window.addEventListener(POST_CREATED_EVENT, onCreated);
+    return () => window.removeEventListener(POST_CREATED_EVENT, onCreated);
+  }, [profile.id, prependPost]);
   const {
     replies,
     loading: repliesLoading,
@@ -134,8 +150,8 @@ export default function ProfilePage() {
           .select("follower_id", { count: "exact", head: true })
           .eq("following_id", authUser.id)
           .eq("status", "accepted"),
-        // A tag Dev não vem de get_my_profile; a coluna é legível direto.
-        supabase.from("profiles").select("is_test_account, tags").eq("id", authUser.id).maybeSingle(),
+        // As tags não vêm de get_my_profile; a coluna é legível direto.
+        supabase.from("profiles").select("tags").eq("id", authUser.id).maybeSingle(),
       ]);
       const { error } = profileResult;
       const data = profileResult.data?.[0];
@@ -167,7 +183,6 @@ export default function ProfilePage() {
         birthday: data?.birthday ?? "",
         avatarUrl: data?.avatar_url ?? "",
         headerUrl: data?.header_url ?? "",
-        isTestAccount: Boolean(flagResult.data?.is_test_account),
         tags: (flagResult.data?.tags as ProfileTag[] | null) ?? [],
       });
 
@@ -557,8 +572,7 @@ export default function ProfilePage() {
                       <h1 className="text-2xl font-black text-foreground tracking-tight">
                         {profile.name || "Usuário"}
                       </h1>
-                      {hasYourkurtTag(profile.tags) && <YourkurtBadge />}
-                      {profile.isTestAccount && <DevBadge />}
+                      <ProfileTagBadges tags={profile.tags} />
                     </div>
                     <p className="text-subtitle">u/{profile.username || "usuario"}</p>
                     <p className="mt-3 text-foreground leading-relaxed max-w-2xl whitespace-pre-wrap break-words">
@@ -653,9 +667,12 @@ export default function ProfilePage() {
                         Carregando posts...
                       </li>
                     ) : posts.length === 0 ? (
-                      <li className="py-8 text-center text-foreground-muted">
-                        Sem novos posts por aqui.
-                      </li>
+                      // Com erro, o aviso acima basta: não diz que não há posts.
+                      !postsError && (
+                        <li className="py-8 text-center text-foreground-muted">
+                          Sem novos posts por aqui.
+                        </li>
+                      )
                     ) : (
                       posts.map((post) => (
                           <li key={post.id} className="py-4">
@@ -669,6 +686,7 @@ export default function ProfilePage() {
                           </li>
                         ))
                     )}
+                    <LoadMoreButton as="li" onClick={() => void loadMore()} loading={loadingMore} failed={loadMoreFailed} hasMore={hasMore && !postsLoading} />
                   </ul>
                 ) : activeTab === "replies" ? (
                   <div className="flex flex-col gap-4 py-3">

@@ -1,8 +1,7 @@
 "use client";
 
 import { Avatar } from "@/components/Avatar";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -11,7 +10,7 @@ import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { communityHref } from "@/lib/communities";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import { profileHref } from "@/lib/profile";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
+import { type ProfileTag } from "@/lib/profileTags";
 import { announceNotificationsRead } from "@/lib/hooks/useUnreadNotifications";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -27,7 +26,7 @@ type Notification = {
   community: { name: string; slug: string } | null;
   created_at: string;
   read_at: string | null;
-  actor: { name: string | null; username: string | null; avatar_url: string | null; is_test_account: boolean | null; tags: ProfileTag[] | null } | null;
+  actor: { name: string | null; username: string | null; avatar_url: string | null; tags: ProfileTag[] | null } | null;
 };
 
 const supabase = createClient();
@@ -58,7 +57,7 @@ function fetchNotifications(userId: string, cursor?: Pick<Notification, "created
   let query = supabase
     .from("notifications")
     .select<string, Notification>(
-      "id, type, entity_id, post_id, created_at, read_at, community:communities(name, slug), actor:profiles!notifications_actor_id_fkey(name, username, avatar_url, is_test_account, tags)",
+      "id, type, entity_id, post_id, created_at, read_at, community:communities(name, slug), actor:profiles!notifications_actor_id_fkey(name, username, avatar_url, tags)",
     )
     .eq("user_id", userId);
 
@@ -231,8 +230,7 @@ export default function NotificationsPage() {
                         ) : (
                           <span className="font-bold">{actorName}</span>
                         )}
-                        {hasYourkurtTag(notification.actor?.tags) && <>{" "}<YourkurtBadge /></>}
-                        {notification.actor?.is_test_account && <>{" "}<DevBadge /></>}{" "}
+                        {" "}<ProfileTagBadges tags={notification.actor?.tags} />{" "}
                         {notificationHref(notification) ? (
                           // Curtida e comentário levam ao post (ou ao comentário); os de seguir, ao perfil (pelo nome).
                           <Link href={notificationHref(notification)!} className="hover:underline">

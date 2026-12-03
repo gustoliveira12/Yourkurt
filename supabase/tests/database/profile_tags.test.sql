@@ -1,6 +1,4 @@
 -- Tags de usuário (profiles.tags): só o super admin marca, qualquer logado lê.
--- Por enquanto só a Yourkurt passa por set_user_tag; o Dev segue em
--- is_test_account até a parte 2 das comunidades.
 -- Rodar: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -109,9 +107,9 @@ select is(public.has_profile_tag('abababab-0000-0000-0000-000000000003', 'yourku
   'has_profile_tag: falso depois de desligar');
 
 -- 9. Valores inválidos e perfil inexistente.
-select throws_ok(
+select lives_ok(
   $$select public.set_user_tag('abababab-0000-0000-0000-000000000003', 'dev', true)$$,
-  '22023', 'invalid_value', 'o Dev ainda não passa por set_user_tag');
+  'o Dev passa por set_user_tag');
 select throws_ok(
   $$select public.set_user_tag('abababab-0000-0000-0000-000000000003', 'yourkurt', null)$$,
   '22023', 'invalid_value', 'valor nulo é recusado');

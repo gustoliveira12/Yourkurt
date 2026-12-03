@@ -1,7 +1,7 @@
 "use client";
 import CreatePostbox from "./CreatePostbox";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
-import type { Post } from "@/lib/hooks/usePosts";
+import type { Post } from "@/lib/posts";
 
 type PostComposerProps = {
   onPostCreated?: (post: Post) => void;
@@ -33,7 +33,6 @@ export default function RightNavbar({ onPostCreated, className = "flex", communi
             name: profile.name,
             username: profile.username,
             avatar_url: profile.avatarUrl,
-            is_test_account: profile.isTestAccount,
             tags: profile.tags,
           }}
           onPostCreated={handlePostCreated}

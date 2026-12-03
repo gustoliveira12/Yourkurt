@@ -9,8 +9,9 @@ import { Avatar } from "./Avatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_CONTENT_LENGTH } from "@/lib/constants";
+import { useMyCommunities } from "@/lib/hooks/useMyCommunities";
 import { fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
-import type { Post, PostMedia } from "@/lib/hooks/usePosts";
+import type { Post, PostMedia } from "@/lib/posts";
 import type { ProfileTag } from "@/lib/profileTags";
 
 type CreatePostboxProps = {
@@ -20,7 +21,6 @@ type CreatePostboxProps = {
     name: string;
     username: string;
     avatar_url: string | null;
-    is_test_account?: boolean;
     tags?: ProfileTag[];
   } | null;
   onPostCreated: (post: Post) => void;
@@ -81,6 +81,9 @@ export default function CreatePostbox({
   const draft = useMediaDraft();
   const [teamIdentities, setTeamIdentities] = useState<PostingIdentity[]>([]);
   const [selectedIdentityId, setSelectedIdentityId] = useState<string>("");
+  // "Publicar em": "" = Meu perfil; senão o id da comunidade escolhida.
+  const [targetCommunityId, setTargetCommunityId] = useState("");
+  const { communities: myCommunities } = useMyCommunities(community ? null : userId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -125,13 +128,17 @@ export default function CreatePostbox({
     void loadPostingIdentities();
   }, [userId]);
 
+  // Comunidade de destino: a fixa da página ou a escolhida no seletor.
+  const targetCommunity =
+    community ?? myCommunities.find((item) => item.id === targetCommunityId) ?? null;
+
   const postingIdentities = useMemo(() => {
     const identities: PostingIdentity[] = [];
     if (profileIdentity) identities.push(profileIdentity);
     // Em comunidade o post é sempre da pessoa: sem escolha de equipe.
-    if (!community) identities.push(...teamIdentities);
+    if (!targetCommunity) identities.push(...teamIdentities);
     return identities;
-  }, [profileIdentity, teamIdentities, community]);
+  }, [profileIdentity, teamIdentities, targetCommunity]);
 
   const selectedIdentity = useMemo(
     () =>
@@ -186,7 +193,7 @@ export default function CreatePostbox({
       .insert({
         user_id: userId,
         author_team_page_id: selectedIdentity.type === "team" ? selectedIdentity.id : null,
-        community_id: community?.id ?? null,
+        community_id: targetCommunity?.id ?? null,
         content: trimmed || MEDIA_PLACEHOLDER,
         is_public: true,
       })
@@ -260,18 +267,26 @@ export default function CreatePostbox({
 
     // Etiqueta do próprio autor na comunidade; se falhar, o post sai sem ela.
     let authorBadge: CommunityBadgeKind | null = null;
-    if (community) {
+    if (targetCommunity) {
       try {
-        const badges = await fetchCommunityBadges(supabase, [community.id], [userId]);
-        authorBadge = badges.get(`${community.id}:${userId}`) ?? null;
+        const badges = await fetchCommunityBadges(supabase, [targetCommunity.id], [userId]);
+        authorBadge = badges.get(`${targetCommunity.id}:${userId}`) ?? null;
       } catch {
         authorBadge = null;
       }
     }
 
     onPostCreated({
-      ...(data as Omit<Post, "media" | "profiles" | "community" | "author_badge">),
-      community: community ? { name: community.name, slug: community.slug } : null,
+      ...(data as Pick<
+        Post,
+        "id" | "user_id" | "author_team_page_id" | "community_id" | "content" | "created_at" | "likes_count"
+      >),
+      // Post recém-criado: sem comentários, reposts nem curtida.
+      sort_key: data.created_at,
+      comments_count: 0,
+      reposts_count: 0,
+      liked_by_me: false,
+      community: targetCommunity ? { name: targetCommunity.name, slug: targetCommunity.slug } : null,
       author_badge: authorBadge,
       media: media.map((item) => ({
         ...item,
@@ -284,8 +299,6 @@ export default function CreatePostbox({
         username: selectedIdentity.username,
         avatar_url: selectedIdentity.avatar_url,
         // Só as tags do próprio usuário; página de time não tem etiqueta.
-        is_test_account:
-          selectedIdentity.type === "profile" ? Boolean(profile?.is_test_account) : false,
         tags: selectedIdentity.type === "profile" ? (profile?.tags ?? []) : [],
       },
     });
@@ -316,12 +329,30 @@ export default function CreatePostbox({
             name={selectedIdentity?.name ?? profile?.name}
           />
         </div>
-        <div className="w-full flex flex-col gap-2">
+        <div className="w-full min-w-0 flex flex-col gap-2">
+          {!community && myCommunities.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-subtitle">
+              <span>Publicar em</span>
+              <select
+                className="min-h-11 min-w-0 flex-1 rounded-md border border-border-base bg-background px-2 py-1 text-sm text-foreground"
+                value={targetCommunity?.id ?? ""}
+                onChange={(e) => setTargetCommunityId(e.target.value)}
+                disabled={submitting}
+              >
+                <option value="">Meu perfil</option>
+                {myCommunities.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {`c/${item.slug} · ${item.name}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {postingIdentities.length > 1 && (
             <label className="flex items-center gap-2 text-xs text-subtitle">
               <span>Publicar como</span>
               <select
-                className="rounded-md border border-border-base bg-background px-2 py-1 text-sm text-foreground"
+                className="min-h-11 min-w-0 flex-1 rounded-md border border-border-base bg-background px-2 py-1 text-sm text-foreground"
                 value={selectedIdentity?.id ?? ""}
                 onChange={(e) => setSelectedIdentityId(e.target.value)}
                 disabled={submitting}
@@ -336,7 +367,7 @@ export default function CreatePostbox({
           )}
           <textarea
             aria-label="Escreva seu post"
-            placeholder={community ? `Publicar em c/${community.slug}` : "O que está passando pela sua órbita?"}
+            placeholder={targetCommunity ? `Publicar em c/${targetCommunity.slug}` : "O que está passando pela sua órbita?"}
             ref={textareaRef}
             className="bg-background-raised w-full rounded-control transition-all duration-100 border border-border-base px-4 py-2 placeholder:text-subtitle text-foreground resize-none min-h-[80px] disabled:opacity-50"
             value={content}
