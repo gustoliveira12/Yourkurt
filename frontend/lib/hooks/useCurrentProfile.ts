@@ -12,7 +12,6 @@ export type CurrentProfile = {
   headerUrl: string | null;
   isAdmin: boolean;
   isSuperAdmin: boolean;
-  isTestAccount: boolean;
   tags: ProfileTag[];
 };
 
@@ -45,7 +44,7 @@ export function useCurrentProfile() {
 
       const { data, error: profileError } = await supabase
         .from("profiles")
-        .select("id, name, username, avatar_url, header_url, is_test_account, tags")
+        .select("id, name, username, avatar_url, header_url, tags")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -83,7 +82,6 @@ export function useCurrentProfile() {
         headerUrl: data?.header_url ?? null,
         isAdmin,
         isSuperAdmin,
-        isTestAccount: Boolean(data?.is_test_account),
         tags: (data?.tags as ProfileTag[] | null) ?? [],
       });
 

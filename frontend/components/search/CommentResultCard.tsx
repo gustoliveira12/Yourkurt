@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import { RichText } from "@/components/RichText";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { communityHref } from "@/lib/communities";
 import type { CommentHit } from "@/lib/hooks/useSearchFeed";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { profileHref } from "@/lib/profile";
-import { hasYourkurtTag } from "@/lib/profileTags";
 
 function timeAgo(dateStr: string): string {
   const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
@@ -55,8 +53,7 @@ export default function CommentResultCard({ comment }: { comment: CommentHit }) 
                 )}
               </h2>
               {comment.author_badge && <CommunityBadge kind={comment.author_badge} />}
-              {hasYourkurtTag(author.tags) && <YourkurtBadge />}
-              {author.is_test_account && <DevBadge />}
+              <ProfileTagBadges tags={author.tags} />
             </div>
             <div className="flex gap-4 text-subtitle flex-wrap">
               <span>u/{author.username}</span>

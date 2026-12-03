@@ -18,14 +18,12 @@ import CommentThread, {
 import { pathToComment, type CommentNode, type CommentRow } from "@/lib/comments";
 import { usePostComments } from "@/lib/hooks/usePostComments";
 import GifMedia from "@/components/GifMedia";
-import { type Post, type PostMedia } from "@/lib/hooks/usePosts";
+import { fetchPostCards, type Post } from "@/lib/posts";
 import { createClient } from "@/lib/supabase/client";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import { communityHref, fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
 import { profileHref } from "@/lib/profile";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
 import { ArrowLeftIcon, CalendarDotsIcon, ChatCircleIcon } from "@phosphor-icons/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
@@ -57,34 +55,6 @@ function normalizeImages(post: Post | null) {
     return [supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl];
   });
 }
-
-type RawPostDetail = {
-  id: string;
-  user_id: string;
-  author_team_page_id?: string | null;
-  community_id?: string | null;
-  community?: { name: string; slug: string } | { name: string; slug: string }[] | null;
-  content: string;
-  media?: PostMedia[] | null;
-  created_at: string;
-  likes_count: number;
-  profiles:
-    | {
-        name: string;
-        username: string;
-        avatar_url: string | null;
-        is_test_account?: boolean;
-        tags?: ProfileTag[];
-      }
-    | Array<{
-        name: string;
-        username: string;
-        avatar_url: string | null;
-        is_test_account?: boolean;
-        tags?: ProfileTag[];
-      }>
-    | null;
-};
 
 function collectUserIds(nodes: CommentNode[], into: Set<string>) {
   for (const node of nodes) {
@@ -226,71 +196,24 @@ export default function PostDetailPage() {
       setLoadingPost(true);
       setPostError(null);
 
-      const { data, error } = await supabase
-        .from("posts")
-        .select(
-          "id, user_id, author_team_page_id, community_id, content, created_at, likes_count, media:post_media(*), community:communities(name, slug), profiles(name, username, avatar_url, is_test_account, tags)",
-        )
-        .eq("id", postId)
-        .maybeSingle();
-
-      if (error) {
-        setPostError(error.message);
+      let loaded: Post | undefined;
+      try {
+        [loaded] = await fetchPostCards([postId]);
+      } catch (e) {
+        setPostError((e as { message?: string }).message ?? "Erro ao carregar o post.");
         setPost(null);
         setLoadingPost(false);
         return;
       }
 
-      if (!data) {
+      if (!loaded) {
         setPostError("Post não encontrado.");
         setPost(null);
         setLoadingPost(false);
         return;
       }
 
-      const rawPost = data as RawPostDetail;
-      let postAuthor =
-        rawPost.profiles && Array.isArray(rawPost.profiles)
-          ? rawPost.profiles[0]
-          : rawPost.profiles;
-
-      if (rawPost.author_team_page_id) {
-        const { data: teamPageData } = await supabase
-          .from("team_pages")
-          .select("id, name, slug, avatar_url")
-          .eq("id", rawPost.author_team_page_id)
-          .maybeSingle();
-
-        if (teamPageData) {
-          postAuthor = {
-            name: teamPageData.name,
-            username: teamPageData.slug,
-            avatar_url: teamPageData.avatar_url,
-          };
-        }
-      }
-
-      setPost({
-        id: rawPost.id,
-        user_id: rawPost.user_id,
-        author_team_page_id: rawPost.author_team_page_id ?? null,
-community_id: rawPost.community_id ?? null,
-        community: Array.isArray(rawPost.community)
-          ? (rawPost.community[0] ?? null)
-          : (rawPost.community ?? null),
-        author_badge: null,
-        media:
-          rawPost.media?.map((item) => ({
-            ...item,
-            public_url: item.storage_path
-              ? supabase.storage.from("post-images").getPublicUrl(item.storage_path).data.publicUrl
-              : undefined,
-          })) ?? [],
-        content: rawPost.content,
-        created_at: rawPost.created_at,
-        likes_count: rawPost.likes_count,
-        profiles: postAuthor,
-      });
+      setPost(loaded);
       setLoadingPost(false);
     }
 
@@ -375,8 +298,7 @@ community_id: rawPost.community_id ?? null,
                         </ProfileLink>
                       </h2>
                       {badgeFor(post.user_id) && <CommunityBadge kind={badgeFor(post.user_id)!} />}
-                      {hasYourkurtTag(post.profiles?.tags) && <YourkurtBadge />}
-                      {post.profiles?.is_test_account && <DevBadge />}
+                      <ProfileTagBadges tags={post.profiles?.tags} />
                       <span className="text-subtitle">u/{post.profiles?.username ?? "usuario"}</span>
                       {post.community && (
                         <Link
@@ -446,7 +368,11 @@ community_id: rawPost.community_id ?? null,
                   key={post.id}
                   postId={post.id}
                   initialLikes={post.likes_count}
-                  commentsCount={commentsLoading || (commentsError && !hasComments) ? undefined : commentsCount}
+                  initialLiked={post.liked_by_me}
+                  repostsCount={post.reposts_count}
+                  commentsCount={
+                    commentsLoading || (commentsError && !hasComments) ? post.comments_count : commentsCount
+                  }
                   onComment={() => replyRef.current?.focus()}
                   className="mt-5 border-t border-border-base pt-4"
                 />

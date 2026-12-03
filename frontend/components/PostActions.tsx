@@ -5,17 +5,17 @@ import Link from "next/link";
 import clsx from "clsx";
 import { useState } from "react";
 import { useLikes } from "@/lib/hooks/useLikes";
-import { useInteractions } from "@/lib/hooks/useInteractions";
 
 type PostActionsProps = {
   postId: string;
   initialLikes: number;
+  initialLiked: boolean;
+  commentsCount: number;
+  repostsCount: number;
   /** No feed: o balão de comentário leva à página do post. */
   commentHref?: string;
   /** Na página do post: o balão de comentário leva à caixa de resposta. */
   onComment?: () => void;
-  /** Contagem de comentários já conhecida pela tela (substitui a consulta). */
-  commentsCount?: number;
   className?: string;
 };
 
@@ -25,9 +25,11 @@ type PostActionsProps = {
 export default function PostActions({
   postId,
   initialLikes,
+  initialLiked,
+  commentsCount,
+  repostsCount,
   commentHref,
   onComment,
-  commentsCount,
   className,
 }: PostActionsProps) {
   const [reposted, setReposted] = useState(() => {
@@ -38,15 +40,9 @@ export default function PostActions({
     if (typeof window === "undefined") return false;
     return localStorage.getItem(`bookmarked-${postId}`) === "true";
   });
-  const { liked, likesCount, toggleLike } = useLikes(postId, initialLikes);
-  const { interactions, loading: loadingInteractions } = useInteractions(postId);
+  const { liked, likesCount, toggleLike } = useLikes(postId, initialLikes, initialLiked);
 
-  const comments = commentsCount ?? interactions.commentsCount;
-  const commentsLoading = commentsCount === undefined && loadingInteractions;
-  const commentsLabel = commentsLoading
-    ? "carregando comentários"
-    : `${comments} ${comments === 1 ? "comentário" : "comentários"}`;
-  const commentsText = commentsLoading ? "..." : comments;
+  const commentsLabel = `${commentsCount} ${commentsCount === 1 ? "comentário" : "comentários"}`;
   const commentClass = "flex min-h-11 min-w-11 gap-2 items-center justify-center text-foreground hover:text-zinc-600 cursor-pointer";
 
   function handleRepost() {
@@ -83,7 +79,7 @@ export default function PostActions({
         {commentHref ? (
           <Link href={commentHref} aria-label={`Comentar, ${commentsLabel}`} className={commentClass}>
             <MessageSquare aria-hidden="true" />
-            <span aria-hidden="true">{commentsText}</span>
+            <span aria-hidden="true">{commentsCount}</span>
           </Link>
         ) : onComment ? (
           <button
@@ -93,20 +89,20 @@ export default function PostActions({
             className={commentClass}
           >
             <MessageSquare aria-hidden="true" />
-            <span aria-hidden="true">{commentsText}</span>
+            <span aria-hidden="true">{commentsCount}</span>
           </button>
         ) : (
           <span className="flex min-h-11 min-w-11 gap-2 items-center justify-center text-foreground">
             <MessageSquare aria-hidden="true" />
             <span className="sr-only">{commentsLabel}</span>
-            <span aria-hidden="true">{commentsText}</span>
+            <span aria-hidden="true">{commentsCount}</span>
           </span>
         )}
 
         <button
           type="button"
           onClick={handleRepost}
-          aria-label={`Repostar, ${loadingInteractions ? "carregando" : `${interactions.repostsCount} reposts`}`}
+          aria-label={`Repostar, ${repostsCount} ${repostsCount === 1 ? "repost" : "reposts"}`}
           aria-pressed={reposted}
           className={clsx(
             "flex min-h-11 min-w-11 gap-2 items-center justify-center cursor-pointer",
@@ -116,7 +112,7 @@ export default function PostActions({
           )}
         >
           <Repeat2 aria-hidden="true" />
-          <span aria-hidden="true">{loadingInteractions ? "..." : interactions.repostsCount}</span>
+          <span aria-hidden="true">{repostsCount}</span>
         </button>
       </div>
 

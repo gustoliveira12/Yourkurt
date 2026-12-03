@@ -7,10 +7,9 @@ import { useState, useEffect } from "react";
 import { UserIcon } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import { useFriends } from "@/lib/hooks/useFriends";
-import { DevBadge } from "@/components/DevBadge";
-import { YourkurtBadge } from "@/components/YourkurtBadge";
+import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import { profileHref } from "@/lib/profile";
-import { hasYourkurtTag, type ProfileTag } from "@/lib/profileTags";
+import { type ProfileTag } from "@/lib/profileTags";
 
 interface NavProps extends AvatarProps {
   size: number;
@@ -34,7 +33,6 @@ export default function LeftNavbar({
 }: NavProps) {
   const [error, setError] = useState(false);
   const [stats, setStats] = useState<ProfileStats | null>(null);
-  const [isTestAccount, setIsTestAccount] = useState(false);
   const [tags, setTags] = useState<ProfileTag[]>([]);
   // Amigos = quem você segue e segue você de volta (get_my_follow_lists).
   const { friends, total: friendsCount, loading: loadingFriends } = useFriends(6);
@@ -59,11 +57,10 @@ export default function LeftNavbar({
           .select("id, communities!inner(status)", { count: "exact", head: true })
           .eq("user_id", userId)
           .eq("communities.status", "approved"),
-        supabase.from("profiles").select("is_test_account, tags").eq("id", userId).maybeSingle(),
+        supabase.from("profiles").select("tags").eq("id", userId).maybeSingle(),
       ]);
       if (!active) return;
 
-      setIsTestAccount(Boolean(ownProfile.data?.is_test_account));
       setTags((ownProfile.data?.tags as ProfileTag[] | null) ?? []);
 
       setStats({
@@ -129,8 +126,7 @@ export default function LeftNavbar({
               >
                 {name}
               </Link>
-              {hasYourkurtTag(tags) && <YourkurtBadge />}
-              {isTestAccount && <DevBadge />}
+              <ProfileTagBadges tags={tags} />
             </div>
             <Link
               href="/perfil"

@@ -4,7 +4,7 @@ import { PencilSimpleLineIcon, XIcon } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import RightNavbar from "@/components/PostComposer";
-import { POST_CREATED_EVENT, type Post } from "@/lib/hooks/usePosts";
+import { POST_CREATED_EVENT, type Post } from "@/lib/posts";
 
 // Botão flutuante do celular (como o do Twitter) que abre a caixa de post num
 // diálogo. Só aparece abaixo de `sm`, junto com a barra inferior. Nas páginas

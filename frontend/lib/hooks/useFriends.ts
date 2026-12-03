@@ -15,13 +15,11 @@ export type FollowPerson = {
   follow_status: "accepted" | "pending";
   /** Vocês se seguem mutuamente (amigos). */
   is_friend: boolean;
-  /** Conta de teste: mostra a tag Dev ao lado do nome. */
-  is_test_account: boolean;
-  /** Tags dadas pelo super admin (ex.: Yourkurt). */
+  /** Tags dadas pelo super admin (Dev, Yourkurt). */
   tags: ProfileTag[];
 };
 
-type Row = Omit<FollowPerson, "is_test_account" | "tags"> & { total_count: number };
+type Row = Omit<FollowPerson, "tags"> & { total_count: number };
 
 // Resultado da última busca, marcado com a lista que ele responde.
 // `loading` é derivado dele, então o efeito nunca chama setState de forma síncrona.
@@ -62,16 +60,14 @@ export function useFollowList(kind: FollowListKind, limit = 100) {
       const rows = (data ?? []) as Row[];
 
       // get_my_follow_lists não devolve as tags; lê as colunas direto pelos ids.
-      const testIds = new Set<string>();
       const tagsById = new Map<string, ProfileTag[]>();
       if (rows.length > 0) {
         const { data: flags } = await supabase
           .from("profiles")
-          .select("id, is_test_account, tags")
+          .select("id, tags")
           .in("id", rows.map((row) => row.id));
         if (!active) return;
         for (const flag of flags ?? []) {
-          if (flag.is_test_account) testIds.add(flag.id);
           tagsById.set(flag.id, (flag.tags as ProfileTag[] | null) ?? []);
         }
       }
@@ -84,7 +80,6 @@ export function useFollowList(kind: FollowListKind, limit = 100) {
           avatar_url: row.avatar_url,
           follow_status: row.follow_status,
           is_friend: row.is_friend,
-          is_test_account: testIds.has(row.id),
           tags: tagsById.get(row.id) ?? [],
         })),
         total: Number(rows[0]?.total_count ?? 0),

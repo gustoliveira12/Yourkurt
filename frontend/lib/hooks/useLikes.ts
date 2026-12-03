@@ -1,56 +1,29 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const supabase = createClient();
 
-export function useLikes(postId: string, initialLikesCount: number) {
-  const [liked, setLiked] = useState(false);
+// Não consulta nada ao montar: o estado inicial vem da linha do post. O id da
+// pessoa só é lido da sessão salva no navegador no primeiro clique.
+export function useLikes(postId: string, initialLikesCount: number, initialLiked: boolean) {
+  const [liked, setLiked] = useState(initialLiked);
   const [likesCount, setLikesCount] = useState(initialLikesCount);
-  const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
   const [isToggling, setIsToggling] = useState(false);
 
-  useEffect(() => {
-    async function loadLikeStatus() {
-      setLoading(true);
-
-      // getSession lê a sessão salva no navegador. getUser faria uma ida ao
-      // servidor de autenticação para cada post da lista.
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const user = session?.user;
-
-      if (!user) {
-        setUserId(null);
-        setLoading(false);
-        return;
-      }
-
-      setUserId(user.id);
-
-      const { data } = await supabase
-        .from("reactions")
-        .select("id")
-        .eq("post_id", postId)
-        .eq("user_id", user.id)
-        .eq("type", "like")
-        .maybeSingle();
-
-      setLiked(!!data);
-      setLoading(false);
-    }
-
-    void loadLikeStatus();
-  }, [postId]);
-
   async function toggleLike() {
-    // Antes de saber se a pessoa já curtiu, um clique tentaria curtir de novo (409).
-    if (!userId || isToggling || loading) return;
-
+    if (isToggling) return;
     setIsToggling(true);
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const userId = session?.user?.id;
+    if (!userId) {
+      setIsToggling(false);
+      return;
+    }
 
     if (liked) {
       setLiked(false);
@@ -85,5 +58,5 @@ export function useLikes(postId: string, initialLikesCount: number) {
     setIsToggling(false);
   }
 
-  return { liked, likesCount, loading, toggleLike, isToggling };
+  return { liked, likesCount, toggleLike, isToggling };
 }

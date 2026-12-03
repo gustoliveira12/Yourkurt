@@ -11,7 +11,8 @@ import PostCard from "@/components/UserPost";
 import { themeLabel } from "@/lib/communities";
 import { useCommunity } from "@/lib/hooks/useCommunity";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
-import { usePosts } from "@/lib/hooks/usePosts";
+import { useFeed } from "@/lib/hooks/useFeed";
+import LoadMoreButton from "@/components/feed/LoadMoreButton";
 import Link from "next/link";
 import { CheckIcon, CrownSimpleIcon, SignOutIcon, SpinnerGapIcon } from "@phosphor-icons/react";
 import { useParams } from "next/navigation";
@@ -23,11 +24,15 @@ export default function CommunityPage() {
   const {
     posts,
     loading: postsLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
     error: postsError,
-    addPost,
+    loadMoreFailed,
+    prependPost,
     deletePost,
     deletingPostId,
-  } = usePosts({ communityId: community?.id ?? null });
+  } = useFeed({ kind: "community", communityId: community?.id ?? null });
 
   const members = community
     ? `${community.members_count} ${community.members_count === 1 ? "membro" : "membros"}`
@@ -160,7 +165,7 @@ export default function CommunityPage() {
 
               {canPost && (
                 <RightNavbar
-                  onPostCreated={addPost}
+                  onPostCreated={prependPost}
                   community={{ id: community.id, name: community.name, slug: community.slug }}
                   className="flex px-3 md:px-0"
                   fullWidth
@@ -169,7 +174,7 @@ export default function CommunityPage() {
 
               {postsLoading && <p className="py-8 text-center text-foreground-muted">Carregando posts...</p>}
               {postsError && <p className="py-2 text-center text-sm text-red-600">{postsError}</p>}
-              {!postsLoading && posts.length === 0 && (
+              {!postsLoading && !postsError && posts.length === 0 && (
                 <p className="py-8 text-center text-foreground-muted">Nenhum post ainda nesta comunidade.</p>
               )}
               {posts.map((post) => (
@@ -185,6 +190,7 @@ export default function CommunityPage() {
                   detailHref={`/post/${post.id}`}
                 />
               ))}
+              <LoadMoreButton onClick={() => void loadMore()} loading={loadingMore} failed={loadMoreFailed} hasMore={hasMore && !postsLoading} />
             </>
           )}
         </section>

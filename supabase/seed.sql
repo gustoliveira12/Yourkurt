@@ -48,11 +48,12 @@ UPDATE public.profiles
 SET is_admin = true, is_super_admin = true
 WHERE id = '11111111-1111-1111-1111-111111111111';
 
--- A tag "Dev" (is_test_account) só o super admin muda, pela função
--- set_user_test_account. No seed, dev1, dev2 e dev3 já nascem marcados.
+-- A tag "Dev" (em profiles.tags) só o super admin muda, pela função
+-- set_user_tag. No seed, dev1, dev2 e dev3 já nascem marcados. Até a parte 3
+-- a coluna antiga is_test_account acompanha o Dev em tags.
 UPDATE public.profiles
-SET is_test_account = true
-WHERE id IN ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+SET tags = array_append(tags, 'dev'::public.profile_tag), is_test_account = true
+WHERE NOT ('dev' = any(tags)) AND id IN ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
              '66666666-6666-6666-6666-666666666666');
 ALTER TABLE public.profiles ENABLE TRIGGER profiles_privilege_guard;
 
