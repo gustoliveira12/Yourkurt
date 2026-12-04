@@ -16,6 +16,14 @@ import LoadMoreButton from "@/components/feed/LoadMoreButton";
 import { useUserReplies } from "@/lib/hooks/useUserReplies";
 import { createClient } from "@/lib/supabase/client";
 import { removeUserFiles } from "@/lib/storage";
+import { UnsupportedImageError, uploadProfileImage } from "@/lib/profileImages";
+
+// Mensagem para quem envia: formato não aceito ou falha genérica (o detalhe vai para o console).
+function uploadErrorMessage(error: unknown, what: "a foto" | "a capa"): string {
+  return error instanceof UnsupportedImageError
+    ? "Use uma imagem JPG, PNG ou WebP."
+    : `Não foi possível enviar ${what}. Tente de novo em instantes.`;
+}
 import { type ProfileTag } from "@/lib/profileTags";
 import {
   CameraIcon,
@@ -271,27 +279,16 @@ export default function ProfilePage() {
     setIsUploadingAvatar(true);
     setSaveMessage("");
 
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const filePath = `${profile.id}/${Date.now()}.${extension}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("avatars")
-      .upload(filePath, file, {
-        upsert: true,
-        contentType: file.type,
-      });
-
-    if (uploadError) {
-      setSaveMessage(
-        `Erro ao enviar foto (${uploadError.statusCode ?? "sem status"}): ${uploadError.message}. Verifique bucket avatars e policies.`,
-      );
+    let filePath: string;
+    let publicUrl: string;
+    try {
+      ({ path: filePath, publicUrl } = await uploadProfileImage(supabase, profile.id, "avatar", file));
+    } catch (uploadError) {
+      console.error("Erro ao enviar foto de perfil:", uploadError);
+      setSaveMessage(uploadErrorMessage(uploadError, "a foto"));
       setIsUploadingAvatar(false);
       return;
     }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from("avatars").getPublicUrl(filePath);
 
     const { error: persistError } = await supabase
       .from("profiles")
@@ -346,27 +343,16 @@ export default function ProfilePage() {
     setIsUploadingHeader(true);
     setSaveMessage("");
 
-    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const filePath = `${profile.id}/${Date.now()}.${extension}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("headers")
-      .upload(filePath, file, {
-        upsert: true,
-        contentType: file.type,
-      });
-
-    if (uploadError) {
-      setSaveMessage(
-        `Erro ao enviar capa (${uploadError.statusCode ?? "sem status"}): ${uploadError.message}. Verifique bucket headers e policies.`,
-      );
+    let filePath: string;
+    let publicUrl: string;
+    try {
+      ({ path: filePath, publicUrl } = await uploadProfileImage(supabase, profile.id, "header", file));
+    } catch (uploadError) {
+      console.error("Erro ao enviar capa do perfil:", uploadError);
+      setSaveMessage(uploadErrorMessage(uploadError, "a capa"));
       setIsUploadingHeader(false);
       return;
     }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from("headers").getPublicUrl(filePath);
 
     const { error: persistError } = await supabase
       .from("profiles")
@@ -465,7 +451,7 @@ export default function ProfilePage() {
               <input
                 id="header-upload"
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 className="hidden"
                 onChange={handleHeaderUpload}
                 disabled={isUploadingHeader}
@@ -494,7 +480,7 @@ export default function ProfilePage() {
                   <input
                     id="avatar-upload"
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     onChange={handleAvatarUpload}
                     disabled={isUploadingAvatar}
