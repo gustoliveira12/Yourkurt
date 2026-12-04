@@ -81,8 +81,6 @@ export default function CommentResultCard({ comment }: { comment: CommentHit }) 
               ) : (
                 <span className="font-bold">um comentário apagado</span>
               )
-            ) : comment.post_author_team_name ? (
-              <span className="inline-flex min-h-11 items-center font-bold">{comment.post_author_team_name}</span>
             ) : comment.post_author_username && postAuthorHref ? (
               <Link href={postAuthorHref} className={`inline-flex min-h-11 items-center font-bold text-foreground-brand hover:underline ${linkFocus}`}>
                 u/{comment.post_author_username}

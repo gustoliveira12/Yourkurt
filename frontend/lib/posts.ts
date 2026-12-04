@@ -31,7 +31,6 @@ export const POST_CREATED_EVENT = "yourkurt:post-created";
 export type PostCardRow = {
   id: string;
   user_id: string;
-  author_team_page_id: string | null;
   community_id: string | null;
   content: string;
   created_at: string;
@@ -41,18 +40,19 @@ export type PostCardRow = {
   reposts_count: number;
   liked_by_me: boolean;
   author: PostAuthor | null;
-  community: { name: string; slug: string } | null;
+  community: { name: string; slug: string; is_official: boolean } | null;
   author_badge: CommunityBadgeKind | null;
+  is_alert: boolean;
   media: PostMedia[] | null;
 };
 
 export type Post = {
   id: string;
   user_id: string;
-  author_team_page_id: string | null;
   community_id: string | null;
-  community: { name: string; slug: string } | null;
+  community: { name: string; slug: string; is_official: boolean } | null;
   author_badge: CommunityBadgeKind | null;
+  is_alert: boolean;
   content: string;
   media: PostMedia[];
   created_at: string;
@@ -68,10 +68,10 @@ export function rowToPost(row: PostCardRow): Post {
   return {
     id: row.id,
     user_id: row.user_id,
-    author_team_page_id: row.author_team_page_id,
     community_id: row.community_id,
     community: row.community,
     author_badge: row.author_badge,
+    is_alert: row.is_alert ?? false,
     content: row.content,
     media: (row.media ?? []).map((item) => ({
       ...item,

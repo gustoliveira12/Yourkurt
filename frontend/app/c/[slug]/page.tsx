@@ -8,14 +8,44 @@ import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import RightNavbar from "@/components/PostComposer";
 import RightRail from "@/components/rightrail/RightRail";
 import PostCard from "@/components/UserPost";
-import { themeLabel } from "@/lib/communities";
+import { OfficialBadge } from "@/components/communities/OfficialBadge";
+import { ThemeBadge } from "@/components/communities/ThemeBadge";
+import { canEditCommunity, canPostInOfficial, communityHref } from "@/lib/communities";
 import { useCommunity } from "@/lib/hooks/useCommunity";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import { useFeed } from "@/lib/hooks/useFeed";
 import LoadMoreButton from "@/components/feed/LoadMoreButton";
 import Link from "next/link";
-import { CheckIcon, CrownSimpleIcon, SignOutIcon, SpinnerGapIcon } from "@phosphor-icons/react";
-import { useParams } from "next/navigation";
+import { CheckIcon, CrownSimpleIcon, PencilSimpleIcon, SignOutIcon, SpinnerGapIcon } from "@phosphor-icons/react";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+
+// Aviso depois de salvar em /c/<slug>/editar (vem em ?atualizada=1). Fica em
+// um componente à parte porque useSearchParams pede Suspense.
+function UpdatedNotice() {
+  const searchParams = useSearchParams();
+  const [shown, setShown] = useState(false);
+  const flagged = searchParams.get("atualizada") === "1";
+
+  useEffect(() => {
+    if (!flagged) return;
+    // Tira o parâmetro do endereço para recarregar a página não repetir o aviso.
+    window.history.replaceState(null, "", window.location.pathname);
+    // A região ao vivo já está na página, vazia; o texto entra depois, para os
+    // leitores de tela anunciarem a mudança.
+    // Sem limpar o timer: tirar o parâmetro muda `flagged` e refaria o efeito.
+    window.setTimeout(() => setShown(true), 150);
+  }, [flagged]);
+
+  return (
+    <p
+      role="status"
+      className={shown ? "mx-3 rounded-sm border border-border-base bg-background-raised p-3 text-sm text-foreground md:mx-0" : undefined}
+    >
+      {shown ? "Comunidade atualizada." : null}
+    </p>
+  );
+}
 
 export default function CommunityPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -37,7 +67,11 @@ export default function CommunityPage() {
   const members = community
     ? `${community.members_count} ${community.members_count === 1 ? "membro" : "membros"}`
     : "";
-  const canPost = community?.status === "approved" && role !== null;
+  // Na oficial quem decide é a permissão de postar (o banco confere); nas outras, ser membro.
+  const canPost =
+    community?.status === "approved" &&
+    (community.is_official ? canPostInOfficial(profile) : role !== null);
+  const canEdit = community ? canEditCommunity(profile, community, role) : false;
 
   return (
     <div className="w-dvw min-h-dvh overflow-hidden relative flex h-screen items-center justify-center bg-background font-sans gap-2">
@@ -74,6 +108,9 @@ export default function CommunityPage() {
 
           {community && (
             <>
+              <Suspense fallback={null}>
+                <UpdatedNotice />
+              </Suspense>
               <div className="mx-3 overflow-hidden rounded-card border border-border-base bg-surface shadow-card md:mx-0">
                 {community.header_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -82,16 +119,26 @@ export default function CommunityPage() {
                   <div aria-hidden="true" className="h-32 w-full bg-linear-to-l from-purple-600 to-purple-300 sm:h-40" />
                 )}
                 <div className="flex flex-col gap-3 px-5 pb-5">
-                  <div className="-mt-8 flex items-end justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3">
                     {community.avatar_url ? (
-                      <Avatar src={community.avatar_url} name={community.name} decorative />
+                      <Avatar src={community.avatar_url} name={community.name} decorative className="-mt-8" />
                     ) : (
                       <span
                         aria-hidden="true"
-                        className="inline-flex size-16 shrink-0 items-center justify-center rounded-full border-4 border-surface bg-foreground-muted text-2xl font-bold text-foreground-inverted"
+                        className="-mt-8 inline-flex size-16 shrink-0 items-center justify-center rounded-full border-4 border-surface bg-foreground-muted text-2xl font-bold text-foreground-inverted"
                       >
                         {community.name.charAt(0).toUpperCase()}
                       </span>
+                    )}
+                    <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pt-3">
+                    {canEdit && (
+                      <Link
+                        href={`${communityHref(community.slug)}/editar`}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-base bg-background-raised px-5 py-2 text-sm font-bold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-brand"
+                      >
+                        <PencilSimpleIcon size={16} weight="bold" aria-hidden="true" />
+                        Editar comunidade
+                      </Link>
                     )}
                     {role === "owner" ? (
                       <span
@@ -137,14 +184,16 @@ export default function CommunityPage() {
                         </button>
                       )
                     ) : null}
+                    </div>
                   </div>
                   <div>
-                    <h1 className="text-2xl font-black text-foreground">{community.name}</h1>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h1 className="min-w-0 break-words text-2xl font-black text-foreground">{community.name}</h1>
+                      <ThemeBadge theme={community.theme} />
+                      {community.is_official && <OfficialBadge />}
+                    </div>
                     <p className="flex flex-wrap items-center gap-2 text-sm text-subtitle">
                       <span>c/{community.slug}</span>
-                      <span className="rounded-full border border-border-base bg-background-raised px-2 py-0.5 text-xs font-bold text-foreground-brand">
-                        {themeLabel(community.theme)}
-                      </span>
                       <span>{members}</span>
                     </p>
                   </div>
@@ -166,7 +215,7 @@ export default function CommunityPage() {
               {canPost && (
                 <RightNavbar
                   onPostCreated={prependPost}
-                  community={{ id: community.id, name: community.name, slug: community.slug }}
+                  community={{ id: community.id, name: community.name, slug: community.slug, is_official: community.is_official }}
                   className="flex px-3 md:px-0"
                   fullWidth
                 />

@@ -30,8 +30,6 @@ export type CommentHit = {
   // Quando é resposta: autor do comentário-pai, ou null se o pai foi apagado.
   reply_to: { username: string | null } | null;
   post_author_username: string | null;
-  // Nome da equipe quando o post foi publicado por uma página de equipe.
-  post_author_team_name: string | null;
   community: { name: string; slug: string } | null;
   author_badge: CommunityBadgeKind | null;
 };
@@ -55,8 +53,6 @@ type RawComment = {
   post: One<{
     id: string;
     community_id: string | null;
-    author_team_page_id: string | null;
-    team_page: One<{ name: string }>;
     profiles: One<{ username: string }>;
     community: One<{ name: string; slug: string }>;
   }>;
@@ -86,7 +82,7 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
       ? supabase
           .from("comments")
           .select<string, RawComment>(
-            "id, post_id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, username, avatar_url, tags), post:posts!comments_post_id_fkey(id, community_id, author_team_page_id, team_page:team_pages(name), profiles(username), community:communities(name, slug))",
+            "id, post_id, user_id, parent_id, content, created_at, profiles!comments_user_id_fkey(name, username, avatar_url, tags), post:posts!comments_post_id_fkey(id, community_id, profiles(username), community:communities(name, slug))",
           )
           .in("id", commentIds)
           // Marcador de comentário apagado não é resultado.
@@ -147,9 +143,7 @@ async function loadItems(rows: FeedRow[]): Promise<SearchItem[]> {
         tags: author.tags ?? [],
       },
       reply_to: c.parent_id ? { username: parentAuthors.get(c.parent_id) ?? null } : null,
-      // Em post de equipe o autor é a equipe: o membro que escreveu não aparece.
-      post_author_username: post.author_team_page_id ? null : (first(post.profiles)?.username ?? null),
-      post_author_team_name: post.author_team_page_id ? (first(post.team_page)?.name ?? "uma equipe") : null,
+      post_author_username: first(post.profiles)?.username ?? null,
       community: first(post.community),
       author_badge: post.community_id ? (badges.get(`${post.community_id}:${c.user_id}`) ?? null) : null,
     });

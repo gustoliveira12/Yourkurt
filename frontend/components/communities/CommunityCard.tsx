@@ -1,5 +1,6 @@
 import { Avatar } from "@/components/Avatar";
 import { communityHref, themeLabel, type Community } from "@/lib/communities";
+import { OfficialBadge } from "@/components/communities/OfficialBadge";
 import Link from "next/link";
 
 export function CommunityCard({ community, isMember }: { community: Community; isMember: boolean }) {
@@ -22,6 +23,7 @@ export function CommunityCard({ community, isMember }: { community: Community; i
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="truncate font-bold text-foreground">{community.name}</h2>
+          {community.is_official && <OfficialBadge />}
           {isMember && (
             <span className="rounded-full border border-border-base bg-background-raised px-2 py-0.5 text-xs font-bold text-foreground-brand">
               Membro

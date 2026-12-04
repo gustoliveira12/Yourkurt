@@ -9,6 +9,8 @@ import GifMedia from "@/components/GifMedia";
 import PostActions from "@/components/PostActions";
 import { RichText } from "@/components/RichText";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
+import { AlertBadge } from "@/components/AlertBadge";
+import { OfficialBadge } from "@/components/communities/OfficialBadge";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import { communityHref } from "@/lib/communities";
@@ -46,8 +48,7 @@ export default function PostCard({
   const author = post.profiles;
   const hasText = !isMediaPlaceholder(post.content);
   const authorName = author?.name ?? "Usuário";
-  // Posts de equipe não têm link: ainda não existe tela de equipe.
-  const authorHref = post.author_team_page_id ? null : profileHref(author?.username);
+  const authorHref = profileHref(author?.username);
   const postImages = post.media.flatMap((item) => {
     if (item.media_type !== "image") return [];
     if (item.public_url) return [item.public_url];
@@ -101,11 +102,11 @@ export default function PostCard({
                 </h2>
                 {post.author_badge && <CommunityBadge kind={post.author_badge} />}
                 <ProfileTagBadges tags={author?.tags} />
+                {post.is_alert && <AlertBadge />}
               </div>
               <div className="flex gap-4 text-subtitle flex-wrap">
                 <span>
-                  {post.author_team_page_id ? "@" : "u/"}
-                  {author?.username ?? "usuario"}
+                  u/{author?.username ?? "usuario"}
                 </span>
                 {post.community && (
                   <Link
@@ -115,6 +116,7 @@ export default function PostCard({
                     em c/{post.community.slug}
                   </Link>
                 )}
+                {post.community?.is_official && <OfficialBadge />}
                 {detailHref ? (
                   <Link href={detailHref} className="hover:underline">
                     {timeAgo(post.created_at)}

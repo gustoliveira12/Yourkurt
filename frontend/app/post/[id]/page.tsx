@@ -20,6 +20,8 @@ import { usePostComments } from "@/lib/hooks/usePostComments";
 import GifMedia from "@/components/GifMedia";
 import { fetchPostCards, type Post } from "@/lib/posts";
 import { createClient } from "@/lib/supabase/client";
+import { AlertBadge } from "@/components/AlertBadge";
+import { OfficialBadge } from "@/components/communities/OfficialBadge";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import { communityHref, fetchCommunityBadges, type CommunityBadgeKind } from "@/lib/communities";
@@ -242,8 +244,7 @@ export default function PostDetailPage() {
   const currentImage = viewerIndex !== null ? postImages[viewerIndex] : null;
 
 
-  // Posts de equipe não têm link: ainda não existe tela de equipe.
-  const postAuthorHref = post?.author_team_page_id ? null : profileHref(post?.profiles?.username);
+  const postAuthorHref = profileHref(post?.profiles?.username);
 
   return (
     <div className="w-dvw min-h-dvh overflow-hidden relative flex h-screen items-center justify-center bg-background font-sans gap-4">
@@ -299,6 +300,7 @@ export default function PostDetailPage() {
                       </h2>
                       {badgeFor(post.user_id) && <CommunityBadge kind={badgeFor(post.user_id)!} />}
                       <ProfileTagBadges tags={post.profiles?.tags} />
+                      {post.is_alert && <AlertBadge />}
                       <span className="text-subtitle">u/{post.profiles?.username ?? "usuario"}</span>
                       {post.community && (
                         <Link
@@ -308,6 +310,7 @@ export default function PostDetailPage() {
                           em c/{post.community.slug}
                         </Link>
                       )}
+                      {post.community?.is_official && <OfficialBadge />}
                       <span className="text-subtitle">·</span>
                       <span className="text-subtitle">{timeAgo(post.created_at)}</span>
                     </div>

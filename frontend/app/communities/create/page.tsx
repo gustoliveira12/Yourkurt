@@ -14,6 +14,7 @@ import {
   NAME_MIN,
   SLUG_MAX,
   SLUG_MIN,
+  RESERVED_THEME_ERROR,
   SLUG_PATTERN,
   type CommunityTheme,
   communityHref,
@@ -21,20 +22,14 @@ import {
   themeLabel,
 } from "@/lib/communities";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
+import { uploadCommunityImage } from "@/lib/communityImages";
 import { createClient } from "@/lib/supabase/client";
 import { removeUserFiles } from "@/lib/storage";
-import imageCompression from "browser-image-compression";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const supabase = createClient();
-
-const EXTENSION_BY_MIME: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
 
 const SLUG_ERROR = `Use de ${SLUG_MIN} a ${SLUG_MAX} letras minúsculas, números ou hífens.`;
 
@@ -136,21 +131,6 @@ export default function CommunitiesCreatePage() {
     setStep(target);
   }
 
-  async function uploadImage(communityId: string, kind: "avatar" | "header", original: File) {
-    const compressed = await imageCompression(original, {
-      maxSizeMB: kind === "avatar" ? 0.5 : 1,
-      maxWidthOrHeight: kind === "avatar" ? 512 : 1920,
-      useWebWorker: true,
-    });
-    const extension = EXTENSION_BY_MIME[compressed.type] ?? "jpg";
-    const path = `${communityId}/${kind}-${Date.now()}.${extension}`;
-    const { error } = await supabase.storage
-      .from("community-images")
-      .upload(path, compressed, { upsert: false, contentType: compressed.type });
-    if (error) throw new Error(error.message);
-    return supabase.storage.from("community-images").getPublicUrl(path).data.publicUrl;
-  }
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (submitting) return;
@@ -180,6 +160,9 @@ export default function CommunitiesCreatePage() {
         setStep(1);
       } else if (insertError?.message.includes("too_many_pending_requests")) {
         setFormError("Você já tem 3 pedidos aguardando aprovação. Espere a análise de algum deles.");
+      } else if (insertError?.message.includes("reserved_theme")) {
+        setErrors((current) => ({ ...current, theme: RESERVED_THEME_ERROR }));
+        setStep(2);
       } else if (insertError?.message.includes("reserved_slug")) {
         setErrors({ slug: "Esse endereço é reservado." });
         setStep(1);
@@ -197,8 +180,8 @@ export default function CommunitiesCreatePage() {
         // allSettled: se uma imagem falha, a outra ainda pode estar subindo; a
         // limpeza só pode listar a pasta depois que as duas terminarem.
         const [avatarResult, headerResult] = await Promise.allSettled([
-          avatar ? uploadImage(created.id, "avatar", avatar) : Promise.resolve(null),
-          header ? uploadImage(created.id, "header", header) : Promise.resolve(null),
+          avatar ? uploadCommunityImage(supabase, created.id, "avatar", avatar) : Promise.resolve(null),
+          header ? uploadCommunityImage(supabase, created.id, "header", header) : Promise.resolve(null),
         ]);
         if (avatarResult.status === "rejected") throw avatarResult.reason;
         if (headerResult.status === "rejected") throw headerResult.reason;
@@ -253,7 +236,7 @@ export default function CommunitiesCreatePage() {
 
   const fieldError = (field: keyof FieldErrors) =>
     errors[field] && (
-      <p id={`${field}-error`} role="alert" className="mt-1 text-sm text-red-600">
+      <p id={`${field}-error`} role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">
         {errors[field]}
       </p>
     );
@@ -409,6 +392,7 @@ export default function CommunitiesCreatePage() {
                       recheck({ theme: value });
                     }}
                     error={errors.theme}
+                    allowReserved={Boolean(profile?.isAdmin || profile?.isSuperAdmin)}
                   />
                 )}
 
@@ -443,7 +427,7 @@ export default function CommunitiesCreatePage() {
                     <p className="rounded-sm border border-border-base bg-background-raised p-3 text-sm text-foreground">
                       Sua comunidade será analisada por um administrador antes de aparecer para todos.
                     </p>
-                    {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
+                    {formError && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{formError}</p>}
                   </>
                 )}
 

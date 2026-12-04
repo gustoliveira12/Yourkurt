@@ -108,7 +108,7 @@ select results_eq(
   $$values (1, 1, 0)$$, 'contagens de curtidas, reposts e comentários');
 select is((select author_badge from public.get_post_cards(array['11000000-0000-0000-0000-000000000005']::uuid[])), 'owner', 'etiqueta na comunidade');
 select is((select community from public.get_post_cards(array['11000000-0000-0000-0000-000000000005']::uuid[])),
-  '{"name":"Cards","slug":"cards-pc"}'::jsonb, 'comunidade do card');
+  '{"name":"Cards","slug":"cards-pc","is_official":false}'::jsonb, 'comunidade do card');
 select is((select community from public.get_post_cards(array['11000000-0000-0000-0000-000000000003']::uuid[])), null, 'sem comunidade vira null');
 select results_eq(
   $$select m->>'storage_path' from public.get_post_cards(array['11000000-0000-0000-0000-000000000005']::uuid[]) c, jsonb_array_elements(c.media) with ordinality as e(m, n) order by e.n$$,

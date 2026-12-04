@@ -74,6 +74,12 @@
   --color-dev-badge-bg: var(--dev-badge-bg);
   --color-dev-badge-fg: var(--dev-badge-fg);
   --color-dev-badge-border: var(--dev-badge-border);
+  --color-alert-badge-bg: var(--alert-badge-bg);
+  --color-alert-badge-fg: var(--alert-badge-fg);
+  --color-alert-badge-border: var(--alert-badge-border);
+  --color-official-badge-bg: var(--official-badge-bg);
+  --color-official-badge-fg: var(--official-badge-fg);
+  --color-official-badge-border: var(--official-badge-border);
   --color-yourkurt-badge-from: var(--yourkurt-badge-from);
   --color-yourkurt-badge-via: var(--yourkurt-badge-via);
   --color-yourkurt-badge-to: var(--yourkurt-badge-to);
@@ -138,6 +144,12 @@
   --dev-badge-bg: #083344;
   --dev-badge-fg: #a5f3fc;
   --dev-badge-border: #22d3ee;
+  --alert-badge-bg: #451a03;
+  --alert-badge-fg: #fde68a;
+  --alert-badge-border: #f59e0b;
+  --official-badge-bg: #1e1b4b;
+  --official-badge-fg: #c7d2fe;
+  --official-badge-border: #818cf8;
     --yourkurt-badge-border: var(--brand-400);
     --background: var(--neutral-1000);
     --background-raised: var(--neutral-1100);
@@ -162,6 +174,12 @@
   --dev-badge-bg: #cffafe;
   --dev-badge-fg: #155e75;
   --dev-badge-border: #0e7490;
+  --alert-badge-bg: #fef3c7;
+  --alert-badge-fg: #78350f;
+  --alert-badge-border: #b45309;
+  --official-badge-bg: #e0e7ff;
+  --official-badge-fg: #3730a3;
+  --official-badge-border: #4338ca;
   --background: var(--neutral-100);
   --background-raised: var(--neutral-200);
   --background-brand: var(--brand-500);
@@ -181,6 +199,12 @@
   --dev-badge-bg: #cffafe;
   --dev-badge-fg: #155e75;
   --dev-badge-border: #0e7490;
+  --alert-badge-bg: #fef3c7;
+  --alert-badge-fg: #78350f;
+  --alert-badge-border: #b45309;
+  --official-badge-bg: #e0e7ff;
+  --official-badge-fg: #3730a3;
+  --official-badge-border: #4338ca;
   --yourkurt-badge-border: var(--brand-700);
 }
 
@@ -188,6 +212,12 @@
   --dev-badge-bg: #083344;
   --dev-badge-fg: #a5f3fc;
   --dev-badge-border: #22d3ee;
+  --alert-badge-bg: #451a03;
+  --alert-badge-fg: #fde68a;
+  --alert-badge-border: #f59e0b;
+  --official-badge-bg: #1e1b4b;
+  --official-badge-fg: #c7d2fe;
+  --official-badge-border: #818cf8;
   --yourkurt-badge-border: var(--brand-400);
   --background: var(--neutral-1000);
   --background-raised: var(--neutral-1100);

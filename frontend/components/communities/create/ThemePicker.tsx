@@ -27,29 +27,60 @@ type Props = {
   value: CommunityTheme | "";
   onChange(theme: CommunityTheme): void;
   error?: string;
+  // "Avisos do Espro" é reservado aos administradores do site (o banco também recusa).
+  allowReserved?: boolean;
+  // Tema já salvo da comunidade (na edição): o reservado continua à mostra
+  // enquanto for o salvo, e dá para voltar a ele sem salvar (o banco aceita).
+  savedTheme?: CommunityTheme;
+  // Tema travado (comunidade oficial): nada muda.
+  locked?: boolean;
 };
 
-export function ThemePicker({ value, onChange, error }: Props) {
-  const refs = useRef<(HTMLDivElement | null)[]>([]);
-  const count = COMMUNITY_THEMES.length;
-  const selectedIndex = COMMUNITY_THEMES.findIndex((item) => item.value === value);
+const RESERVED_THEME: CommunityTheme = "avisos_espro";
 
-  function move(index: number) {
-    const next = (index + count) % count;
-    onChange(COMMUNITY_THEMES[next].value);
+export function ThemePicker({ value, onChange, error, allowReserved = false, savedTheme, locked = false }: Props) {
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+  // Sem permissão, o tema reservado some, a não ser que a comunidade já o tenha:
+  // aí ele aparece marcado e desabilitado, sem dar para escolhê-lo de novo.
+  const themes = COMMUNITY_THEMES.filter(
+    (item) => allowReserved || item.value !== RESERVED_THEME || savedTheme === RESERVED_THEME,
+  );
+  // Quem não é admin só reaproveita o reservado se a comunidade já o tem salvo.
+  const isDisabled = (theme: CommunityTheme) =>
+    locked || (!allowReserved && theme === RESERVED_THEME && savedTheme !== RESERVED_THEME);
+  const showReservedHint = !allowReserved && !locked && savedTheme === RESERVED_THEME;
+  const describedBy = [error ? "theme-error" : null, showReservedHint ? "theme-reserved-hint" : null, locked ? "theme-locked-hint" : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
+  const count = themes.length;
+  const selectedIndex = themes.findIndex((item) => item.value === value);
+  // Nada escolhido, ou só o tema desabilitado: o Tab cai no primeiro cartão habilitado.
+  const noEnabledSelection = selectedIndex === -1 || isDisabled(themes[selectedIndex].value);
+  const firstEnabled = themes.findIndex((item) => !isDisabled(item.value));
+  // Tudo travado: o cartão marcado ainda recebe o foco, para leitores de tela.
+  const tabIndexFallback = firstEnabled === -1 ? selectedIndex : firstEnabled;
+
+  function move(index: number, step: number) {
+    let next = (index + step + count) % count;
+    // Pula o que está desabilitado.
+    for (let tries = 0; tries < count && isDisabled(themes[next].value); tries++) {
+      next = (next + step + count) % count;
+    }
+    if (isDisabled(themes[next].value)) return;
+    onChange(themes[next].value);
     refs.current[next]?.focus();
   }
 
   function onKeyDown(event: React.KeyboardEvent, index: number) {
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       event.preventDefault();
-      move(index + 1);
+      move(index, 1);
     } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
       event.preventDefault();
-      move(index - 1);
+      move(index, -1);
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
-      onChange(COMMUNITY_THEMES[index].value);
+      if (!isDisabled(themes[index].value)) onChange(themes[index].value);
     }
   }
 
@@ -59,14 +90,15 @@ export function ThemePicker({ value, onChange, error }: Props) {
         role="radiogroup"
         aria-label="Tema da comunidade"
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? "theme-error" : undefined}
+        aria-describedby={describedBy}
         className="grid grid-cols-2 gap-3 sm:grid-cols-3"
       >
-        {COMMUNITY_THEMES.map((item, index) => {
+        {themes.map((item, index) => {
           const ThemeIcon = ICONS[item.value];
           const checked = item.value === value;
           // Só um cartão entra na ordem do Tab: o escolhido, ou o primeiro.
-          const tabbable = selectedIndex === -1 ? index === 0 : checked;
+          const disabled = isDisabled(item.value);
+          const tabbable = noEnabledSelection ? index === tabIndexFallback : checked;
           return (
             <div
               key={item.value}
@@ -75,10 +107,13 @@ export function ThemePicker({ value, onChange, error }: Props) {
               }}
               role="radio"
               aria-checked={checked}
+              aria-disabled={disabled || undefined}
               tabIndex={tabbable ? 0 : -1}
-              onClick={() => onChange(item.value)}
+              onClick={() => {
+                if (!disabled) onChange(item.value);
+              }}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={`flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 px-3 py-4 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-brand ${
+              className={`flex ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"} flex-col items-center gap-2 rounded-card border-2 px-3 py-4 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-brand ${
                 checked
                   ? "border-foreground-brand bg-background-raised"
                   : "border-border-base bg-surface hover:bg-background-raised"
@@ -97,8 +132,18 @@ export function ThemePicker({ value, onChange, error }: Props) {
           );
         })}
       </div>
+      {showReservedHint && (
+        <p id="theme-reserved-hint" className="mt-2 text-xs text-subtitle">
+          Avisos do Espro é reservado aos administradores. Se trocar, não dá para voltar.
+        </p>
+      )}
+      {locked && (
+        <p id="theme-locked-hint" className="mt-2 text-xs text-subtitle">
+          O tema da comunidade oficial não muda.
+        </p>
+      )}
       {error && (
-        <p id="theme-error" role="alert" className="mt-2 text-sm text-red-600">
+        <p id="theme-error" role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}

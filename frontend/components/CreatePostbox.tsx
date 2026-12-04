@@ -6,7 +6,7 @@ import ComposerTools from "@/components/composer/ComposerTools";
 import { useMediaDraft } from "@/lib/hooks/useMediaDraft";
 import { compressAndUploadImages } from "@/lib/mediaUpload";
 import { Avatar } from "./Avatar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_CONTENT_LENGTH } from "@/lib/constants";
 import { useMyCommunities } from "@/lib/hooks/useMyCommunities";
@@ -25,36 +25,18 @@ type CreatePostboxProps = {
   } | null;
   onPostCreated: (post: Post) => void;
   /** Quando presente, o post é publicado nessa comunidade (sempre como a própria pessoa). */
-  community?: { id: string; name: string; slug: string };
+  community?: { id: string; name: string; slug: string; is_official?: boolean };
+  /** Só para a tela: a pessoa pode publicar na comunidade oficial (o banco decide). */
+  canPostOfficial?: boolean;
   /** Ocupa a largura toda do contêiner em vez de max-w-lg. */
   fullWidth?: boolean;
 };
 
 type PostingIdentity = {
   id: string;
-  type: "profile" | "team";
   name: string;
   username: string;
   avatar_url: string | null;
-};
-
-type RawMembership = {
-  team_page_id: string;
-  can_post: boolean;
-  team_pages:
-    | {
-        id: string;
-        name: string;
-        slug: string;
-        avatar_url: string | null;
-      }
-    | {
-        id: string;
-        name: string;
-        slug: string;
-        avatar_url: string | null;
-      }[]
-    | null;
 };
 
 export default function CreatePostbox({
@@ -63,6 +45,7 @@ export default function CreatePostbox({
   profile,
   onPostCreated,
   community,
+  canPostOfficial = false,
   fullWidth,
 }: CreatePostboxProps) {
   const profileIdentity = useMemo<PostingIdentity | null>(() => {
@@ -70,7 +53,6 @@ export default function CreatePostbox({
 
     return {
       id: userId,
-      type: "profile",
       name: profile.name,
       username: profile.username || "usuario",
       avatar_url: profile.avatar_url,
@@ -79,74 +61,24 @@ export default function CreatePostbox({
 
   const [content, setContent] = useState("");
   const draft = useMediaDraft();
-  const [teamIdentities, setTeamIdentities] = useState<PostingIdentity[]>([]);
-  const [selectedIdentityId, setSelectedIdentityId] = useState<string>("");
   // "Publicar em": "" = Meu perfil; senão o id da comunidade escolhida.
   const [targetCommunityId, setTargetCommunityId] = useState("");
-  const { communities: myCommunities } = useMyCommunities(community ? null : userId);
+  const { communities: myCommunities } = useMyCommunities(community ? null : userId, {
+    includeOfficial: canPostOfficial,
+  });
+  const [isAlert, setIsAlert] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
-    async function loadPostingIdentities() {
-      if (!userId) return;
-
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("team_memberships")
-        .select("team_page_id, can_post, team_pages(id, name, slug, avatar_url)")
-        .eq("user_id", userId)
-        .eq("can_post", true);
-
-      if (error || !data) {
-        setTeamIdentities([]);
-        return;
-      }
-
-      const mapped: PostingIdentity[] = [];
-
-      (data as unknown as RawMembership[]).forEach((membership) => {
-        const rawTeam = Array.isArray(membership.team_pages)
-          ? membership.team_pages[0]
-          : membership.team_pages;
-
-        if (!rawTeam) return;
-
-        mapped.push({
-          id: rawTeam.id,
-          type: "team",
-          name: rawTeam.name,
-          username: rawTeam.slug,
-          avatar_url: rawTeam.avatar_url,
-        });
-      });
-
-      setTeamIdentities(mapped);
-    }
-
-    void loadPostingIdentities();
-  }, [userId]);
-
   // Comunidade de destino: a fixa da página ou a escolhida no seletor.
   const targetCommunity =
     community ?? myCommunities.find((item) => item.id === targetCommunityId) ?? null;
+  // O Alerta só existe na oficial, e só para quem pode postar nela.
+  const showAlertOption = canPostOfficial && targetCommunity?.is_official === true;
 
-  const postingIdentities = useMemo(() => {
-    const identities: PostingIdentity[] = [];
-    if (profileIdentity) identities.push(profileIdentity);
-    // Em comunidade o post é sempre da pessoa: sem escolha de equipe.
-    if (!targetCommunity) identities.push(...teamIdentities);
-    return identities;
-  }, [profileIdentity, teamIdentities, targetCommunity]);
-
-  const selectedIdentity = useMemo(
-    () =>
-      postingIdentities.find((identity) => identity.id === selectedIdentityId) ??
-      postingIdentities[0] ??
-      null,
-    [postingIdentities, selectedIdentityId],
-  );
+  // O post é sempre da própria pessoa.
+  const selectedIdentity = profileIdentity;
 
   async function uploadPostMedia(
     supabase: ReturnType<typeof createClient>,
@@ -192,16 +124,31 @@ export default function CreatePostbox({
       .from("posts")
       .insert({
         user_id: userId,
-        author_team_page_id: selectedIdentity.type === "team" ? selectedIdentity.id : null,
         community_id: targetCommunity?.id ?? null,
+        is_alert: showAlertOption && isAlert,
         content: trimmed || MEDIA_PLACEHOLDER,
         is_public: true,
       })
-      .select("id, user_id, author_team_page_id, community_id, content, created_at, likes_count")
+      .select("id, user_id, community_id, content, created_at, likes_count, is_alert")
       .single();
 
     if (submitError || !data) {
-      setError(submitError?.message || "Erro ao publicar post");
+      // 42501: o banco recusou. Na oficial (ou com Alerta) a permissão de postar foi perdida;
+      // numa comunidade comum, a pessoa não é mais membro.
+      const denied =
+        submitError?.code === "42501" ||
+        submitError?.message.includes("alert_not_allowed") ||
+        submitError?.message.includes("row-level security");
+      const officialDenied =
+        submitError?.message.includes("alert_not_allowed") ||
+        (denied && ((showAlertOption && isAlert) || targetCommunity?.is_official === true));
+      setError(
+        officialDenied
+          ? "Você não tem mais permissão para publicar na comunidade oficial ou marcar Alerta."
+          : denied && targetCommunity
+            ? "Você não pode publicar nessa comunidade. Entre nela para publicar."
+            : submitError?.message || "Erro ao publicar post",
+      );
       setSubmitting(false);
       return;
     }
@@ -279,14 +226,16 @@ export default function CreatePostbox({
     onPostCreated({
       ...(data as Pick<
         Post,
-        "id" | "user_id" | "author_team_page_id" | "community_id" | "content" | "created_at" | "likes_count"
+        "id" | "user_id" | "community_id" | "content" | "created_at" | "likes_count" | "is_alert"
       >),
       // Post recém-criado: sem comentários, reposts nem curtida.
       sort_key: data.created_at,
       comments_count: 0,
       reposts_count: 0,
       liked_by_me: false,
-      community: targetCommunity ? { name: targetCommunity.name, slug: targetCommunity.slug } : null,
+      community: targetCommunity
+        ? { name: targetCommunity.name, slug: targetCommunity.slug, is_official: targetCommunity.is_official === true }
+        : null,
       author_badge: authorBadge,
       media: media.map((item) => ({
         ...item,
@@ -298,12 +247,12 @@ export default function CreatePostbox({
         name: selectedIdentity.name,
         username: selectedIdentity.username,
         avatar_url: selectedIdentity.avatar_url,
-        // Só as tags do próprio usuário; página de time não tem etiqueta.
-        tags: selectedIdentity.type === "profile" ? (profile?.tags ?? []) : [],
+        tags: profile?.tags ?? [],
       },
     });
 
     setContent("");
+    setIsAlert(false);
     draft.clear();
     setError(null);
     setSubmitting(false);
@@ -336,7 +285,11 @@ export default function CreatePostbox({
               <select
                 className="min-h-11 min-w-0 flex-1 rounded-md border border-border-base bg-background px-2 py-1 text-sm text-foreground"
                 value={targetCommunity?.id ?? ""}
-                onChange={(e) => setTargetCommunityId(e.target.value)}
+                onChange={(e) => {
+                  setTargetCommunityId(e.target.value);
+                  // O Alerta só vale na oficial: trocar o destino desmarca a caixa.
+                  setIsAlert(false);
+                }}
                 disabled={submitting}
               >
                 <option value="">Meu perfil</option>
@@ -348,22 +301,23 @@ export default function CreatePostbox({
               </select>
             </label>
           )}
-          {postingIdentities.length > 1 && (
-            <label className="flex items-center gap-2 text-xs text-subtitle">
-              <span>Publicar como</span>
-              <select
-                className="min-h-11 min-w-0 flex-1 rounded-md border border-border-base bg-background px-2 py-1 text-sm text-foreground"
-                value={selectedIdentity?.id ?? ""}
-                onChange={(e) => setSelectedIdentityId(e.target.value)}
-                disabled={submitting}
-              >
-                {postingIdentities.map((identity) => (
-                  <option key={identity.id} value={identity.id}>
-                    {identity.type === "team" ? `Equipe: ${identity.name}` : `Perfil: ${identity.name}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {showAlertOption && (
+            <div>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  className="size-5 accent-foreground-brand"
+                  checked={isAlert}
+                  onChange={(e) => setIsAlert(e.target.checked)}
+                  disabled={submitting}
+                  aria-describedby="alert-help"
+                />
+                Marcar como Alerta
+              </label>
+              <p id="alert-help" className="text-xs text-subtitle">
+                Avisa todos os usuários no sino. Não dá para desmarcar depois.
+              </p>
+            </div>
           )}
           <textarea
             aria-label="Escreva seu post"
