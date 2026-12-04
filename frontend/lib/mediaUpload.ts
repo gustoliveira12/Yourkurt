@@ -1,7 +1,7 @@
 import imageCompression from "browser-image-compression";
 import type { createClient } from "@/lib/supabase/client";
 
-const EXTENSION_BY_MIME: Record<string, string> = {
+export const EXTENSION_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
