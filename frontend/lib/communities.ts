@@ -25,6 +25,8 @@ export function themeLabel(theme: CommunityTheme): string {
   return COMMUNITY_THEMES.find((item) => item.value === theme)?.label ?? theme;
 }
 
+export const RESERVED_THEME_ERROR = "Só administradores podem usar o tema Avisos do Espro.";
+
 export type CommunityStatus = "pending" | "approved" | "rejected";
 
 export type Community = {
@@ -40,10 +42,11 @@ export type Community = {
   created_by: string | null;
   rejection_reason: string | null;
   created_at: string;
+  is_official: boolean;
 };
 
 export const COMMUNITY_COLUMNS =
-  "id, name, slug, description, avatar_url, header_url, theme, status, members_count, created_by, rejection_reason, created_at";
+  "id, name, slug, description, avatar_url, header_url, theme, status, members_count, created_by, rejection_reason, created_at, is_official";
 
 // Os limites espelham as constraints da tabela `communities`.
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -69,6 +72,33 @@ export function slugify(name: string): string {
     .slice(0, SLUG_MAX)
     // O corte pode deixar um hífen na ponta.
     .replace(/-+$/g, "");
+}
+
+export const OFFICIAL_SLUG = "yourkurt";
+
+/**
+ * Só para a tela: quem pode publicar na comunidade oficial. Quem decide de
+ * verdade é o banco (can_post_in_official); aqui só escondemos o que seria recusado.
+ */
+export function canPostInOfficial(
+  profile: { isAdmin: boolean; isSuperAdmin: boolean; tags: readonly string[] } | null | undefined,
+): boolean {
+  if (!profile) return false;
+  return profile.isAdmin || profile.isSuperAdmin || profile.tags.includes("yourkurt");
+}
+
+/**
+ * Só para a tela: quem vê o botão e a página de editar. O banco decide de
+ * verdade: o dono edita a dele (menos a oficial) e os admins editam todas.
+ */
+export function canEditCommunity(
+  profile: { isAdmin: boolean; isSuperAdmin: boolean } | null | undefined,
+  community: { is_official: boolean },
+  role: string | null,
+): boolean {
+  if (!profile) return false;
+  if (profile.isAdmin || profile.isSuperAdmin) return true;
+  return role === "owner" && !community.is_official;
 }
 
 export function communityHref(slug: string): string {

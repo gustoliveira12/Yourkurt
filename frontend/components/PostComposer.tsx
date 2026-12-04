@@ -1,6 +1,7 @@
 "use client";
 import CreatePostbox from "./CreatePostbox";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
+import { canPostInOfficial } from "@/lib/communities";
 import type { Post } from "@/lib/posts";
 
 type PostComposerProps = {
@@ -8,7 +9,7 @@ type PostComposerProps = {
   /** Classes do contêiner; controla em que telas a caixa aparece. */
   className?: string;
   /** Publica na comunidade em vez do perfil/equipe. */
-  community?: { id: string; name: string; slug: string };
+  community?: { id: string; name: string; slug: string; is_official?: boolean };
   /** Ocupa a largura toda do contêiner em vez do máximo fixo do feed. */
   fullWidth?: boolean;
 };
@@ -37,6 +38,7 @@ export default function RightNavbar({ onPostCreated, className = "flex", communi
           }}
           onPostCreated={handlePostCreated}
           community={community}
+          canPostOfficial={canPostInOfficial(profile)}
           fullWidth={fullWidth}
         />
       )}

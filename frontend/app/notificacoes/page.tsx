@@ -8,6 +8,7 @@ import PageAside from "@/components/navigation/NavBar";
 import RightRail from "@/components/rightrail/RightRail";
 import ProfileSidebar from "@/components/navigation/ProfileSidebar";
 import { communityHref } from "@/lib/communities";
+import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { useCurrentProfile } from "@/lib/hooks/useCurrentProfile";
 import { profileHref } from "@/lib/profile";
 import { type ProfileTag } from "@/lib/profileTags";
@@ -24,6 +25,8 @@ type Notification = {
   entity_id: string | null;
   post_id: string | null;
   community: { name: string; slug: string } | null;
+  // Só nos avisos de Alerta: o texto do post, vindo na mesma consulta.
+  post: { content: string } | null;
   created_at: string;
   read_at: string | null;
   actor: { name: string | null; username: string | null; avatar_url: string | null; tags: ProfileTag[] | null } | null;
@@ -44,6 +47,15 @@ const NOTIFICATION_TEXT: Record<string, string> = {
   community_rejected: "recusou o pedido da sua comunidade.",
 };
 
+// "Alerta do Yourkurt: «<80 primeiros caracteres>…»"; post só com mídia não tem trecho.
+function alertText(notification: Notification): string {
+  const content = notification.post?.content ?? "";
+  if (!content.trim() || isMediaPlaceholder(content)) return "Alerta do Yourkurt.";
+  const chars = Array.from(content.trim());
+  const snippet = chars.slice(0, 80).join("");
+  return `Alerta do Yourkurt: «${snippet}${chars.length > 80 ? "…" : ""}»`;
+}
+
 // Comentários levam ao próprio comentário; a página do post abre o caminho até ele.
 function notificationHref(notification: Notification): string | null {
   if (!notification.post_id) return null;
@@ -57,7 +69,7 @@ function fetchNotifications(userId: string, cursor?: Pick<Notification, "created
   let query = supabase
     .from("notifications")
     .select<string, Notification>(
-      "id, type, entity_id, post_id, created_at, read_at, community:communities(name, slug), actor:profiles!notifications_actor_id_fkey(name, username, avatar_url, tags)",
+      "id, type, entity_id, post_id, created_at, read_at, community:communities(name, slug), post:posts!notifications_post_id_fkey(content), actor:profiles!notifications_actor_id_fkey(name, username, avatar_url, tags)",
     )
     .eq("user_id", userId);
 
@@ -221,8 +233,25 @@ export default function NotificationsPage() {
                   const actorUsername = notification.actor?.username;
                   return (
                     <li key={notification.id} className={`flex gap-3 px-5 py-4 ${isNew(notification) ? "bg-background-raised" : ""}`}>
-                      <Avatar src={notification.actor?.avatar_url} name={actorName} />
+                      {notification.type === "community_alert" ? (
+                        // O aviso é do Yourkurt: a marca no lugar da foto de quem publicou.
+                        <span
+                          role="img"
+                          aria-label="Yourkurt"
+                          className="btn-gradient inline-flex size-10 shrink-0 items-center justify-center rounded-full text-lg font-black"
+                        >
+                          <span aria-hidden="true">Y</span>
+                        </span>
+                      ) : (
+                        <Avatar src={notification.actor?.avatar_url} name={actorName} />
+                      )}
                       <div className="min-w-0 text-sm text-foreground">
+                        {notification.type === "community_alert" ? (
+                          // O aviso é do Yourkurt, não da pessoa que publicou: sem o nome do autor.
+                          <Link href={notificationHref(notification) ?? "/"} className="break-words font-bold hover:underline">
+                            {alertText(notification)}
+                          </Link>
+                        ) : (<>
                         {actorUsername ? (
                           <Link href={profileHref(actorUsername) ?? "/perfil"} className="font-bold hover:underline">
                             {actorName}
@@ -247,6 +276,7 @@ export default function NotificationsPage() {
                         ) : (
                           NOTIFICATION_TEXT[notification.type] ?? "enviou uma notificação."
                         )}
+                        </>)}
                         {isNew(notification) && <span className="ml-2 text-xs font-semibold text-foreground-brand">Nova</span>}
                         <time dateTime={notification.created_at} className="mt-1 block text-xs text-subtitle">
                           {new Date(notification.created_at).toLocaleString("pt-BR", {

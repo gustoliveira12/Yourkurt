@@ -57,6 +57,21 @@ update public.profiles set profile_visibility = 'private'
 where id in ('fa000000-0000-0000-0000-000000000005', 'fa000000-0000-0000-0000-000000000006');
 alter table public.profiles enable trigger profiles_privilege_guard;
 
+-- Todo cadastro entra na comunidade oficial. A Vera sai dela: este teste é da
+-- leitura em duas passadas do corpo, e naive_main não conhece o topo nem a
+-- regra de que a oficial não traz relacionadas.
+delete from public.community_memberships
+where community_id = public.official_community_id()
+  and user_id = 'fa000000-0000-0000-0000-000000000000';
+
+-- Isola o teste dos dados do banco local (tudo volta no rollback): saem os
+-- posts da oficial e as outras comunidades aprovadas que já existiam viram
+-- recusadas, para os feeds só verem o que o teste cria.
+delete from public.posts where community_id = public.official_community_id();
+alter table public.communities disable trigger communities_guard_changes;
+update public.communities set status = 'rejected' where status = 'approved' and not is_official;
+alter table public.communities enable trigger communities_guard_changes;
+
 -- Comunidades: K1..K3 (carreira) em que a Vera entra, com bônus; K4..K6
 -- (carreira) relacionadas, sem bônus; K7 (estudos) fora do Principal; K8
 -- (carreira) pendente.

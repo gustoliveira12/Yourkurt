@@ -28,14 +28,18 @@ type Props = {
   file: File | null;
   onChange(file: File | null): void;
   aspect: "square" | "wide";
+  /** Imagem que já existe (tela de editar): aparece enquanto não houver arquivo novo. */
+  currentUrl?: string | null;
 };
 
-export function ImageDropzone({ label, file, onChange, aspect }: Props) {
+export function ImageDropzone({ label, file, onChange, aspect, currentUrl = null }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
-  const preview = useImagePreview(file);
+  const filePreview = useImagePreview(file);
+  const preview = filePreview ?? currentUrl;
+  const hasImage = Boolean(file || currentUrl);
 
   function accept(candidate: File | undefined) {
     if (!candidate) return;
@@ -57,7 +61,7 @@ export function ImageDropzone({ label, file, onChange, aspect }: Props) {
       <div
         role="button"
         tabIndex={0}
-        aria-label={`${label}: ${file ? "trocar imagem" : "escolher ou soltar uma imagem"}`}
+        aria-label={`${label}: ${hasImage ? "trocar imagem" : "escolher ou soltar uma imagem"}`}
         aria-describedby={error ? errorId : undefined}
         onClick={open}
         onKeyDown={(event) => {
@@ -105,7 +109,7 @@ export function ImageDropzone({ label, file, onChange, aspect }: Props) {
           }}
         />
       </div>
-      {file && (
+      {hasImage && (
         <div className="mt-2 flex justify-center">
           <button
             type="button"
@@ -113,14 +117,14 @@ export function ImageDropzone({ label, file, onChange, aspect }: Props) {
               setError("");
               onChange(null);
             }}
-            className="rounded-full border border-border-base px-3 py-1 text-xs font-bold text-foreground hover:bg-background-raised"
+            className="min-h-11 rounded-full border border-border-base px-4 py-1 text-xs font-bold text-foreground hover:bg-background-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground-brand"
           >
             Remover<span className="sr-only"> {label.toLowerCase()}</span>
           </button>
         </div>
       )}
       {error && (
-        <p id={errorId} role="alert" className="mt-2 text-center text-sm text-red-600">
+        <p id={errorId} role="alert" className="mt-2 text-center text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
