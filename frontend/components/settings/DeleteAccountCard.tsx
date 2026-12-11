@@ -15,10 +15,6 @@ const inputClass =
   "w-full rounded-lg border border-border-base bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-400/30";
 
 function getDeleteErrorMessage(rawMessage: string) {
-  if (rawMessage.includes("owns_resources")) {
-    return "Você é dono de uma página de equipe. Peça a um administrador para removê-la antes de apagar a conta.";
-  }
-
   if (rawMessage.includes("super_admin_cannot_delete")) {
     return "Super administradores não podem excluir a própria conta.";
   }

@@ -8,7 +8,7 @@ type PostComposerProps = {
   onPostCreated?: (post: Post) => void;
   /** Classes do contêiner; controla em que telas a caixa aparece. */
   className?: string;
-  /** Publica na comunidade em vez do perfil/equipe. */
+  /** Publica na comunidade em vez do perfil. */
   community?: { id: string; name: string; slug: string; is_official?: boolean };
   /** Ocupa a largura toda do contêiner em vez do máximo fixo do feed. */
   fullWidth?: boolean;
