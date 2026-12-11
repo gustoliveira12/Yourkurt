@@ -3,7 +3,7 @@
 -- Rodar: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(27);
 
 -- O Storage proíbe delete direto em storage.objects; este ajuste vale só nesta
 -- transação e deixa as policies de delete serem testadas.
@@ -207,6 +207,34 @@ select is(
   pg_temp.rows_changed($$delete from storage.objects
     where bucket_id = 'community-images' and name = 'ab400000-0000-0000-0000-00000000000b/avatar-9.png'$$),
   1, 'o dono da comunidade B apaga o arquivo dela');
+reset role;
+
+-- 24 a 27. can_manage_community_files: o caminho de dono não vale na oficial,
+-- como na policy communities_update_owner (dono, não oficial); o admin vale em
+-- todas. Bia vira "dona" da oficial direto no banco, sem ser admin.
+update public.community_memberships set role = 'owner'
+where community_id = public.official_community_id()
+  and user_id = 'ab300000-0000-0000-0000-000000000003';
+select pg_temp.login('ab300000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is(public.can_manage_community_files('ab400000-0000-0000-0000-00000000000a'),
+  true, 'can_manage_community_files: o dono de uma comunidade comum gerencia os arquivos dela');
+reset role;
+select pg_temp.login('ab300000-0000-0000-0000-000000000003');
+set local role authenticated;
+select is(public.can_manage_community_files(public.official_community_id()::text),
+  false, 'can_manage_community_files: "dona" da oficial que não é admin não gerencia os arquivos dela');
+select throws_ok(format($f$
+  insert into storage.objects (bucket_id, name, owner, owner_id)
+  values ('community-images', %L,
+    'ab300000-0000-0000-0000-000000000003', 'ab300000-0000-0000-0000-000000000003')
+$f$, public.official_community_id()::text || '/avatar-3.png'),
+  '42501', null, '"dona" da oficial que não é admin não envia imagem dela');
+reset role;
+select pg_temp.login('ab300000-0000-0000-0000-000000000001');
+set local role authenticated;
+select is(public.can_manage_community_files(public.official_community_id()::text),
+  true, 'can_manage_community_files: o admin gerencia os arquivos da oficial');
 reset role;
 
 select * from finish();
