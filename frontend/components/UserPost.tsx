@@ -10,6 +10,7 @@ import PostActions from "@/components/PostActions";
 import { RichText } from "@/components/RichText";
 import { isMediaPlaceholder } from "@/lib/mediaPlaceholder";
 import { AlertBadge } from "@/components/AlertBadge";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { OfficialBadge } from "@/components/communities/OfficialBadge";
 import { CommunityBadge } from "@/components/communities/CommunityBadge";
 import { ProfileTagBadges } from "@/components/ProfileTagBadges";
@@ -44,6 +45,7 @@ export default function PostCard({
   detailHref,
 }: PostCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const confirm = useConfirm();
 
   const author = post.profiles;
   const hasText = !isMediaPlaceholder(post.content);
@@ -62,7 +64,12 @@ export default function PostCard({
   const handleDelete = async () => {
     if (!canDelete || !onDelete || deleting) return;
 
-    const shouldDelete = window.confirm("Tem certeza que deseja apagar este post?");
+    const shouldDelete = await confirm({
+      message: "Apagar este post?",
+      detail: "Não dá para desfazer.",
+      confirmLabel: "Apagar",
+      danger: true,
+    });
     if (!shouldDelete) return;
 
     const deleted = await onDelete(post.id);

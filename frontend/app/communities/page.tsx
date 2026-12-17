@@ -1,6 +1,7 @@
 "use client";
 
 import { CommunityCard } from "@/components/communities/CommunityCard";
+import { useConfirm } from "@/components/ConfirmDialog";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -23,6 +24,7 @@ const supabase = createClient();
 
 export default function CommunitiesPage() {
   const { profile, loading: profileLoading, error: profileError } = useCurrentProfile();
+  const confirm = useConfirm();
   const userId = profile?.id;
   const [communities, setCommunities] = useState<Community[]>([]);
   const [requests, setRequests] = useState<Community[]>([]);
@@ -74,10 +76,16 @@ export default function CommunitiesPage() {
   }, [userId]);
 
   async function removeRequest(request: Community) {
-    const question = request.status === "pending"
-      ? `Cancelar o pedido da comunidade "${request.name}"?`
-      : `Apagar o pedido recusado da comunidade "${request.name}"?`;
-    if (removingId || !window.confirm(question)) return;
+    if (removingId) return;
+    const pending = request.status === "pending";
+    const confirmed = await confirm({
+      message: pending
+        ? `Cancelar o pedido da comunidade "${request.name}"?`
+        : `Apagar o pedido recusado da comunidade "${request.name}"?`,
+      confirmLabel: pending ? "Cancelar pedido" : "Apagar pedido",
+      danger: true,
+    });
+    if (!confirmed) return;
     setRemovingId(request.id);
     setRequestError("");
 

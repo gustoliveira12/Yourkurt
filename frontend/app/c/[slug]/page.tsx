@@ -1,6 +1,7 @@
 "use client";
 
 import { Avatar } from "@/components/Avatar";
+import { useConfirm } from "@/components/ConfirmDialog";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
 import PageAside from "@/components/navigation/NavBar";
@@ -51,6 +52,7 @@ export default function CommunityPage() {
   const { slug } = useParams<{ slug: string }>();
   const { profile } = useCurrentProfile();
   const { community, role, loading, notFound, error, busy, join, leave } = useCommunity(slug);
+  const confirm = useConfirm();
   const {
     posts,
     loading: postsLoading,
@@ -152,8 +154,13 @@ export default function CommunityPage() {
                       role ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Sair de c/${community.slug}?`)) void leave();
+                          onClick={async () => {
+                            const confirmed = await confirm({
+                              message: `Sair de c/${community.slug}?`,
+                              confirmLabel: "Sair",
+                              danger: true,
+                            });
+                            if (confirmed) void leave();
                           }}
                           disabled={busy}
                           aria-label={`Membro de c/${community.slug}. Ativar para sair da comunidade`}
