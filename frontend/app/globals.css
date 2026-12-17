@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* O dark: do Tailwind segue o tema escolhido no site (data-theme, posto pelo
+   ThemeScript antes da página aparecer), e não o do sistema, que é o padrão
+   do Tailwind 4. Sem data-theme (o script falhou), segue o sistema, como as
+   variáveis de cor abaixo. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --neutral-1100: #010001;
   --neutral-1000: #121212;
