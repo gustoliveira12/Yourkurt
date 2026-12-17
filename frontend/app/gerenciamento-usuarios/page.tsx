@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ConfirmDialog";
 import { ProfileTagBadges } from "@/components/ProfileTagBadges";
 import MobileHeader from "@/components/navigation/MobileHeader";
 import MobileNav from "@/components/navigation/MobileNav";
@@ -65,6 +66,7 @@ function TagToggle({
 
 export default function SuperAdminPage() {
   const { profile, loading: loadingProfile } = useCurrentProfile();
+  const confirm = useConfirm();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [statusMessage, setStatusMessage] = useState("");
@@ -209,14 +211,32 @@ export default function SuperAdminPage() {
 
     const next = !(user.tags ?? []).includes(tag);
     const label = user.name ?? user.username ?? "esta conta";
-    const confirmed = window.confirm(
+    const confirmed = await confirm(
       tag === "dev"
         ? next
-          ? `Marcar ${label} como conta de teste? A tag "Dev" aparecerá ao lado do nome.`
-          : `Desmarcar ${label} como conta de teste? A tag "Dev" será removida.`
+          ? {
+              message: `Marcar ${label} como conta de teste?`,
+              detail: 'A tag "Dev" aparecerá ao lado do nome.',
+              confirmLabel: "Marcar",
+            }
+          : {
+              message: `Desmarcar ${label} como conta de teste?`,
+              detail: 'A tag "Dev" será removida.',
+              confirmLabel: "Desmarcar",
+              danger: true,
+            }
         : next
-          ? `Dar a tag "Yourkurt" a ${label}? Ela aparecerá ao lado do nome como conta oficial.`
-          : `Tirar a tag "Yourkurt" de ${label}? O selo de conta oficial será removido.`,
+          ? {
+              message: `Dar a tag "Yourkurt" a ${label}?`,
+              detail: "Ela aparecerá ao lado do nome como conta oficial.",
+              confirmLabel: "Dar a tag",
+            }
+          : {
+              message: `Tirar a tag "Yourkurt" de ${label}?`,
+              detail: "O selo de conta oficial será removido.",
+              confirmLabel: "Tirar a tag",
+              danger: true,
+            },
     );
     if (!confirmed) return;
 
