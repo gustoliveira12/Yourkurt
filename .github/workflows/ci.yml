@@ -1,0 +1,73 @@
+# Verificação de todo PR e de todo push na main: o frontend (lint, tipos e
+# build) e o banco (migrations do zero e testes pgTAP).
+#
+# As ações ficam fixadas pelo hash do commit, com a versão no comentário. Ao
+# atualizar, use uma versão publicada há pelo menos 7 dias, como pede o
+# minimumReleaseAge do pnpm para os pacotes.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo na mesma branch cancela a verificação anterior, que ficou velha.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, tipos e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sem "version": a versão vem do packageManager do package.json da raiz.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec tsc --noEmit
+
+      # O build só precisa que as variáveis existam; nenhuma página fala com o
+      # Supabase durante o build, então valores de mentira bastam.
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+
+  banco:
+    name: Banco (migrations e testes pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+
+      # Sobe só o necessário para as migrations e os testes: o banco, o Auth,
+      # o PostgREST e o Storage (as migrations criam regras em storage.objects).
+      # O start aplica todas as migrations do zero e roda o seed.sql.
+      - run: supabase start -x imgproxy,kong,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,realtime
+
+      - run: supabase test db
