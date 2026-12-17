@@ -14,10 +14,13 @@ on:
 permissions:
   contents: read
 
-# Um push novo na mesma branch cancela a verificação anterior, que ficou velha.
+# Num PR, um push novo cancela a verificação anterior, que ficou velha. Na
+# main, cada push tem um grupo só dele (o id da execução), para nenhum commit
+# ficar sem verificação: com um grupo compartilhado, o GitHub cancelaria a
+# execução em andamento ou a que espera na fila.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
