@@ -65,9 +65,10 @@ jobs:
         with:
           version: 3.6.0
 
-      # Sobe só o necessário para as migrations e os testes: o banco, o Auth,
-      # o PostgREST e o Storage (as migrations criam regras em storage.objects).
-      # O start aplica todas as migrations do zero e roda o seed.sql.
-      - run: supabase start -x imgproxy,kong,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,realtime
+      # Os testes pgTAP só precisam do banco. O db start prepara os schemas do
+      # Auth e do Storage (as migrations criam regras em storage.objects),
+      # aplica todas as migrations do zero e roda o seed.sql, sem subir os
+      # outros serviços nem esperar pelas checagens de saúde deles.
+      - run: supabase db start
 
       - run: supabase test db
